@@ -3,11 +3,21 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "xanalyzer"
+name = "xanalyzer-toolflow"
 version = "0.1.0"
 description = "XAnalyzer - reverse-engineering toolflow: triage, unpack, devirt, decompile, emulate, apk, yara, report"
 readme = "README.md"
 requires-python = ">=3.12"
+authors = [{ name = "Tapirus-Team" }]
+keywords = ["reverse-engineering", "decompiler", "malware-analysis", "ghidra", "yara"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+]
 dependencies = [
     "mcp>=1.28,<2",
     "yara-x==1.23.0",
@@ -22,10 +32,12 @@ dev = ["pytest>=8"]
 [project.urls]
 Homepage = "https://github.com/Tapirus-Team/XAnalyzer"
 Repository = "https://github.com/Tapirus-Team/XAnalyzer"
+Issues = "https://github.com/Tapirus-Team/XAnalyzer/issues"
 
 [project.scripts]
 xa = "xanalyzer.cli:main"
 xanalyzer = "xanalyzer.cli:main"
+xanalyzer-toolflow = "xanalyzer.cli:main"
 xa-mcp = "xanalyzer.mcp_server:main"
 
 [tool.setuptools]
