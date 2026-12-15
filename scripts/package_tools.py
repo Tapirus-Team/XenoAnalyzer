@@ -33,15 +33,19 @@ def main(argv: list[str] | None = None) -> int:
         default=DEFAULT_OUT,
         help=f"bundle path (default: {DEFAULT_OUT})",
     )
-    parser.add_argument("--force", action="store_true", help="overwrite an existing bundle")
+    parser.add_argument("--force", action="store_true", help="overwrite a custom --out bundle")
     args = parser.parse_args(argv)
+
+    out = args.out.resolve()
+    if out == DEFAULT_OUT.resolve() and out.exists():
+        # Old clients download this path with a pinned sha256; never replace it.
+        parser.error(f"{out} is the published legacy bundle; pass --out with a new file name")
 
     paths = [ROOT / name for name in FILES]
     missing = [name for name, path in zip(FILES, paths) if not path.is_file()]
     if missing:
         parser.error("missing files (build them first): " + ", ".join(missing))
 
-    out = args.out.resolve()
     if out.exists() and not args.force:
         parser.error(f"{out} exists; publish a new path or pass --force")
     out.parent.mkdir(parents=True, exist_ok=True)

@@ -6,5 +6,8 @@
 
 The default URL is pinned to the commit that contains this file. Do not overwrite a
 published bundle: publish a new file, commit it, then update `TOOLS_BUNDLE_COMMIT` and
-`TOOLS_BUNDLE_SHA256` together. `scripts/package_tools.py` refuses to overwrite the
-default path without `--force`.
+`TOOLS_BUNDLE_SHA256` together.
+
+`xanalyzer-tools-win64.zip` is the legacy path served on `main` to older clients.
+`scripts/package_tools.py` refuses to overwrite it even with `--force`; new bundles must
+use a new `--out` name such as `xanalyzer-tools-win64-2.zip`.

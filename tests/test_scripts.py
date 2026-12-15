@@ -35,3 +35,16 @@ def test_check_env_help():
 
 def test_package_tools_help():
     _help("package_tools.py")
+
+
+def test_package_tools_refuses_published_bundle():
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "package_tools.py")],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 2
+    assert "published legacy bundle" in result.stderr
