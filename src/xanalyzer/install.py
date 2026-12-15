@@ -33,7 +33,7 @@ TOOLS = (
 )
 TOOL_DATA = ("catalog.json", "catalog_32.json", "modules", "vmp-unpack")
 TOOLS_BUNDLE_FILE = "xanalyzer-tools-win64-2.zip"
-TOOLS_BUNDLE_COMMIT = "9ba64a563580b4912a8720b51b91aca801c1647a"
+TOOLS_BUNDLE_COMMIT = "e16ef4f97cd4c4a7943cf49ccf3c29c29405bd47"
 TOOLS_BUNDLE_URL = (
     "https://raw.githubusercontent.com/Tapirus-Team/XAnalyzer/"
     f"{TOOLS_BUNDLE_COMMIT}/vendor/{TOOLS_BUNDLE_FILE}"
