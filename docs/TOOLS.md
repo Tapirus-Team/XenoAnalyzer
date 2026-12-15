@@ -49,9 +49,9 @@ required：`fast-decomp`、`xa-emu`、`yara-x`、Python 依赖（`lief`、`capst
 
 - 使用：triage 为 PE32（`format=PE`、`arch=x86`）时 `xa fd` 自动分派；一次 `analyzeHeadless` 完成导入 + 分析 + 并行反编译，写 `artifacts/decompile/inventory.json`（带 `backend/threads/workers/elapsed_ms`）。项目缓存在 `artifacts/decompile/<binary>.ghidra/`，第二次起走 `-process -noanalysis`。
 - 安装发现：`XA_GHIDRA` → `GHIDRA_HOME` → `GHIDRA_INSTALL_DIR` → `config/xanalyzer.toml` 的 `ghidra=` → 本包 `tools/ghidra/`。环境变量命中时直接用系统安装，不下载。
-- 无安装时，首次 PE32 反编译自动下载固定 release（`ghidra_12.1.2_PUBLIC_20260605.zip`，sha256 固定）到 `tools/ghidra/`，校验 sha256 后解包并去掉顶层目录；`tools/ghidra/` 已被 `.gitignore` 忽略，不会进提交。
-- 依赖 JDK 21+（`application.java.min=21`）：优先用 `JAVA_HOME/bin/java` 或 PATH 中的 `java`（主版本 ≥21）；都没有时首次 PE32 反编译自动下载 Temurin 21 到 `tools/jdk/`，并通过 `JAVA_HOME` 注入 headless 进程。下载失败（离线）或非 Windows 时才报 `native.ghidra_java`（NOT_RUN）。`xa doctor` 的 `ghidra` 条目给出 `version`、`path` 与来源；缺 JDK 时 detail 提示首次运行会下载。
-- 脚本编译缓存按 JDK 大版本分目录：包级 `tools/ghidra-scripts/jdk<major>/`（已 gitignore），每个 JDK 只编译一次且跨 workspace 复用。Ghidra 的 class 缓存按源目录哈希、不分 JDK，跨 JDK 复用会触发 `UnsupportedClassVersionError`；源文件内容未变时不重写，保留 mtime 以命中缓存。
+- `uvx` 环境执行 `xa install ghidra` 可预下载固定 release（`ghidra_12.1.2_PUBLIC_20260605.zip`，sha256 固定）到 `$XA_HOME/tools/ghidra`，并用 `xa install ghidra --check` 查看；无安装时，首次 PE32 反编译仍会自动下载。校验 sha256 后解包并去掉顶层目录。
+- 依赖 JDK 21+（`application.java.min=21`）：首次 PE32 反编译优先用 `JAVA_HOME/bin/java` 或 PATH 中的 `java`（主版本 ≥21），都没有时自动下载 Temurin 21 到 `$XA_HOME/tools/jdk`。显式 `xa install ghidra` 无论系统是否已有 JDK，都会把 Temurin 21 安装到该目录；运行时仍优先用系统 JDK 21+，没有才用本地 Temurin。选中的 JDK 通过 `JAVA_HOME` 和 PATH 首位注入 headless 进程。下载失败（离线）或非 Windows 时报 `native.ghidra_java`（NOT_RUN）。`xa doctor` 的 `ghidra` 条目给出 `version`、`path` 与来源；缺 JDK 时 detail 提示首次运行会下载。
+- `XaDecompileParallel.java` 随 wheel 安装到 `share/xanalyzer/scripts/ghidra/`；源码仓库优先用 `scripts/ghidra/`。脚本编译缓存按 JDK 大版本分目录：包级 `$XA_HOME/tools/ghidra-scripts/jdk<major>/`，每个 JDK 只编译一次且跨 workspace 复用。Ghidra 的 class 缓存按源目录哈希、不分 JDK，跨 JDK 复用会触发 `UnsupportedClassVersionError`；源文件内容未变时不重写，保留 mtime 以命中缓存。
 - 并行：`xa fd open --jobs N` 设 `ParallelDecompiler` 共享池上限；`info.workers` 是实际参与的函数级线程数，`info.elapsed_ms` 只统计反编译阶段（不含导入与分析）。
 - 限制：只答 `info/functions/decompile`；`disasm/xrefs/strings/annotate` 等返回 `ghidra.op`。
 
@@ -168,7 +168,7 @@ required：`fast-decomp`、`xa-emu`、`yara-x`、Python 依赖（`lief`、`capst
 | `XA_HOME` | 数据根目录（源码仓库根；uvx 安装默认 `~/.xanalyzer`） |
 | `XA_WORKSPACES` | workspace 根目录 |
 | `XA_FASTDECOMP` / `XA_RUST_ASC` / `XA_VMP_UNPACK` / `XA_UNTHEMIDATOR` / `XA_EMU` | 覆盖对应工具路径 |
-| `XA_GHIDRA` / `GHIDRA_HOME` / `GHIDRA_INSTALL_DIR` | Ghidra 安装目录；都未设置时首次 PE32 反编译下载到 `tools/ghidra/`。无 JDK 21+ 时同样自动下载 Temurin 21 到 `tools/jdk/` |
+| `XA_GHIDRA` / `GHIDRA_HOME` / `GHIDRA_INSTALL_DIR` | Ghidra 安装目录；都未设置时 `xa install ghidra` 或首次 PE32 反编译下载到 `$XA_HOME/tools/ghidra`。无 JDK 21+ 时同样下载 Temurin 21 到 `$XA_HOME/tools/jdk` |
 | `XA_TVM_ROOT` / `XA_TVM_PYTHON` / `TVM_MSVC_BIN` | tvm 仓库、Python 3.13 解释器、MSVC bin |
 | `XA_TIMEOUT_SEC` / `XA_UNPACK_TIMEOUT_SEC` / `XA_DEVIRT_VERIFY_TIMEOUT_SEC` | 默认 300 / 900 / 1800 秒 |
 | `XA_ALLOW_HOST_EXEC=1` | 等价 `--allow-host-exec`，允许 `devirt:verify` 运行补丁镜像 |

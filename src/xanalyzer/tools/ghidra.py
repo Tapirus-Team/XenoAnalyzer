@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import sys
+import sysconfig
 import tempfile
 import urllib.request
 import zipfile
@@ -54,6 +55,15 @@ def launcher(install: Path) -> Path:
     """The headless launcher inside a Ghidra install."""
     name = "analyzeHeadless.bat" if sys.platform == "win32" else "analyzeHeadless"
     return install / "support" / name
+
+
+def script_path(repo: Path) -> Path:
+    """The postScript in a checkout, else the copy installed with the wheel."""
+    local = Path(repo) / SCRIPT_REL
+    if local.is_file():
+        return local
+    bundled = Path(sysconfig.get_path("data")) / "share" / "xanalyzer" / SCRIPT_REL
+    return bundled
 
 
 def _log(message: str) -> None:
@@ -265,7 +275,7 @@ def require(install: Path | None, repo: Path) -> tuple[Path, Path]:
             result="not_run",
             code="native.ghidra_missing",
         )
-    script = repo / SCRIPT_REL
+    script = script_path(repo)
     if not script.is_file():
         raise GateError(
             "native.ghidra_script",
@@ -366,8 +376,14 @@ class GhidraSession:
         self.argv = argv
         env = None
         if self.java is not None:
-            # the downloaded JDK is not on PATH; Ghidra's launcher reads JAVA_HOME
-            env = {**os.environ, "JAVA_HOME": str(self.java.parent.parent)}
+            # Ghidra's launcher prefers PATH over JAVA_HOME; put the chosen JDK first.
+            env = {
+                **os.environ,
+                "JAVA_HOME": str(self.java.parent.parent),
+                "PATH": str(self.java.parent)
+                + os.pathsep
+                + os.environ.get("PATH", ""),
+            }
         run = run_process(
             argv,
             cwd=self.project_dir.parent,

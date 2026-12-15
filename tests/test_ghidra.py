@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -95,6 +96,23 @@ def test_require_gates_incomplete_install(tmp_path):
     with pytest.raises(GateError) as exc:
         ghidra.require(install, tmp_path)
     assert exc.value.code == "native.ghidra_missing"
+
+
+def test_require_uses_bundled_script(tmp_path, monkeypatch):
+    install = tmp_path / "ghidra"
+    launcher = ghidra.launcher(install)
+    launcher.parent.mkdir(parents=True)
+    launcher.write_text("", encoding="utf-8")
+    prefix = tmp_path / "prefix"
+    bundled = prefix / "share" / "xanalyzer" / ghidra.SCRIPT_REL
+    bundled.parent.mkdir(parents=True)
+    bundled.write_text("class XaDecompileParallel {}\n", encoding="utf-8")
+    monkeypatch.setattr(ghidra.sysconfig, "get_path", lambda name: str(prefix))
+
+    exe, script = ghidra.require(install, tmp_path / "repo")
+
+    assert exe == launcher
+    assert script == bundled
 
 
 def test_require_gates_missing_script(tmp_path):
@@ -385,6 +403,7 @@ def test_session_sets_java_home(tmp_path, monkeypatch):
     session = _session(tmp_path, java=java)
     session.run()
     assert seen["env"]["JAVA_HOME"] == str(tmp_path / "jdk")
+    assert seen["env"]["PATH"].split(os.pathsep)[0] == str(java.parent)
 
 
 def test_session_compiles_script_per_jdk(tmp_path, monkeypatch):

@@ -217,6 +217,28 @@ def test_install_tools_copies_tvm_source(tmp_path, monkeypatch):
     assert calls
 
 
+def test_install_ghidra_check_and_download(tmp_path, monkeypatch):
+    from xanalyzer.tools import ghidra
+
+    launcher = ghidra.launcher(tmp_path / "tools" / "ghidra")
+    launcher.parent.mkdir(parents=True)
+    launcher.write_text("", encoding="utf-8")
+    check = install.install_ghidra(tmp_path, check=True)
+
+    assert check["ok"] is True
+    assert check["ghidra_present"] is True
+
+    target = tmp_path / "downloaded"
+    java = tmp_path / "tools" / "jdk" / "bin" / "java.exe"
+    monkeypatch.setattr(ghidra, "install", lambda repo: target)
+    monkeypatch.setattr(ghidra, "install_java", lambda repo: java)
+    result = install.install_ghidra(tmp_path)
+
+    assert result["ok"] is True
+    assert result["ghidra"] == str(target)
+    assert result["java"] == str(java)
+
+
 def test_install_tools_from_same_root_keeps_binaries(tmp_path):
     repo = tmp_path / "repo"
     bin_dir = _tools_bundle(repo)

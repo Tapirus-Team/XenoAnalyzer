@@ -1,3 +1,4 @@
 include README.md
 include rules/protectors.yara
+recursive-include scripts/ghidra *.java
 recursive-include skills/xanalyzer *

@@ -176,7 +176,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_install = sub.add_parser(
         "install",
-        help="install MCP config, the agent skill, or native tools",
+        help="install MCP config, the agent skill, native tools, or Ghidra",
         epilog="Windows x64 only for now; macOS/Linux are not supported yet.",
     )
     install_sub = p_install.add_subparsers(dest="install_target", required=True)
@@ -208,6 +208,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_install_tools.add_argument("--force", action="store_true", help="overwrite existing tools")
     p_install_tools.add_argument("--dry-run", action="store_true", help="print the plan without writing")
     p_install_tools.set_defaults(func=cmd_install)
+
+    p_install_ghidra = install_sub.add_parser(
+        "ghidra", help="download Ghidra 12.1.2 and Temurin 21"
+    )
+    _json_flag(p_install_ghidra)
+    p_install_ghidra.add_argument("--check", action="store_true", help="report installed paths without downloading")
+    p_install_ghidra.set_defaults(func=cmd_install)
 
     return parser
 
@@ -277,6 +284,19 @@ def cmd_install(args: argparse.Namespace) -> int:
             lines.append(json.dumps(result["merged"], ensure_ascii=False, indent=2))
         emit(args, result, "\n".join(lines))
         return 0
+
+    if args.install_target == "ghidra":
+        result = install_mod.install_ghidra(repo, check=args.check)
+        state = "installed" if result["ok"] else "missing"
+        lines = [
+            f"repo   : {result['repo']}",
+            f"ghidra : {result['ghidra']} ({state})",
+            f"java   : {result['java']}",
+        ]
+        if args.check:
+            lines.append(f"version: {result['version'] or 'unknown'}")
+        emit(args, result, "\n".join(lines))
+        return 0 if result["ok"] else 1
 
     if args.install_target == "tools":
         source = Path(args.source).expanduser() if args.source else None

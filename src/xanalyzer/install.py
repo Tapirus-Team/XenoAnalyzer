@@ -295,6 +295,38 @@ def _tvm_plan(
     return False, False, [tvm_dest]
 
 
+def install_ghidra(repo: Path, *, check: bool = False) -> dict[str, Any]:
+    """Download Ghidra and Temurin 21 into ``repo/tools`` when missing."""
+    from .tools import ghidra
+
+    repo = Path(repo).expanduser()
+    local = repo / ghidra.LOCAL_REL
+    java = repo / ghidra.JDK_REL / "bin" / ghidra.JAVA_NAME
+    present = ghidra.launcher(local).is_file()
+    if check:
+        return {
+            "ok": present,
+            "repo": str(repo),
+            "ghidra": str(local),
+            "ghidra_present": present,
+            "version": ghidra.version(local) if present else "",
+            "java": str(java),
+            "java_present": java.is_file(),
+        }
+    try:
+        installed = ghidra.install(repo)
+        java_exe = ghidra.install_java(repo)
+    except XaError as exc:
+        raise XaError(f"ghidra install failed: {exc.message}", code="install.ghidra") from exc
+    return {
+        "ok": True,
+        "repo": str(repo),
+        "ghidra": str(installed),
+        "version": ghidra.version(installed),
+        "java": str(java_exe),
+    }
+
+
 def install_tools(
     source: Path | None,
     repo: Path,
