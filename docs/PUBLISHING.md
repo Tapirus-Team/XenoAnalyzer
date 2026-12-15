@@ -21,9 +21,10 @@ PyPI 上的 `xanalyzer` 已被其它项目占用，因此本项目的分发包�
 ## 发布新版本
 
 ```powershell
-# 同步 pyproject.toml 的 version
+# 同步 pyproject.toml 的 version；先清掉旧版本产物
+Remove-Item dist/* -Force
 uv build
-uv publish --dry-run
+uv publish --dry-run dist/*.whl dist/*.tar.gz
 
 git tag v0.1.0
 git push origin v0.1.0
@@ -40,14 +41,15 @@ uvx --from xanalyzer-toolflow xa install tools
 
 ```powershell
 $env:UV_PUBLISH_TOKEN = "<token>"
-uv publish
+uv publish dist/*.whl dist/*.tar.gz
 ```
 
 ## 检查
 
 ```powershell
+Remove-Item dist/* -Force
 uv build
-uv publish --dry-run
+uv publish --dry-run dist/*.whl dist/*.tar.gz
 python -m zipfile -l dist/xanalyzer_toolflow-0.1.0-py3-none-any.whl
 ```
 
