@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+from pathlib import Path
+
+import pytest
+
 from conftest import fake_pe, pe_gnu_marker
 
 from xanalyzer import triage
@@ -157,9 +161,24 @@ def test_protector_rules_require_a_parsed_pe(tmp_path):
     assert yara_tool.matching_names(scan) == []
 
 
+def test_stripped_vmp_rule_on_real_sample():
+    sample = Path(__file__).resolve().parents[1] / "tests" / "bin" / "YY83Fq1.exe"
+    if not sample.is_file():
+        pytest.skip("NOT_RUN (no tests/bin/YY83Fq1.exe)")
+
+    compiled = yara_tool.compile_file(triage.PROTECTOR_RULES)
+    scan = yara_tool.scan_file(compiled["rules"], sample)
+    assert scan["ok"]
+    assert "XA_Protector_VMP_Stripped" in yara_tool.matching_names(scan)
+
+    result = triage.analyze(sample)
+    assert any(c["name"] == "vmp" and c["confidence"] == "medium" for c in result["candidates"])
+    assert result["recommended_route"] == "unsupported"
+
+
 def test_tvm_marker_rule(tmp_path):
     compiled = yara_tool.compile_file(triage.PROTECTOR_RULES)
-    data = fake_pe("fake_pe_tvm0.exe").read_bytes()
+    data = pe_gnu_marker().read_bytes()
     data += b"!mdb=" + b"A" * 16 + b"!seed="
     blob = tmp_path / "tvm-marker.exe"
     blob.write_bytes(data)
@@ -167,7 +186,9 @@ def test_tvm_marker_rule(tmp_path):
     scan = yara_tool.scan_bytes(compiled["rules"], data)
 
     assert scan["ok"]
-    assert "XA_Protector_TVM_Marker" in yara_tool.matching_names(scan)
+    names = yara_tool.matching_names(scan)
+    assert "XA_Protector_TVM_Marker" in names
+    assert "XA_Protector_TVM" not in names
 
 
 def test_analyze_pe_fixture():

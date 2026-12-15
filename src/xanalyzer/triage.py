@@ -517,9 +517,18 @@ def choose_route(parsed: dict, candidates: list[dict]) -> tuple[str, str | None]
         names = sorted(
             {c["name"] for c in candidates} & {"upx", "generic-packer", "unknown-packer"}
         )
+        suspects = sorted(
+            {
+                c["name"]
+                for c in candidates
+                if c.get("confidence") == "medium"
+                and c["name"] in {"vmp", "tvm", "themida"}
+            }
+        )
+        hint = f"; suspect {', '.join(suspects)}" if suspects else ""
         return (
             "unsupported",
-            f"{', '.join(names)}: layout is packed but matches no protector signature; "
+            f"{', '.join(names)}: layout is packed but no high-confidence protector{hint}; "
             "try `xa unpack --tool vmp` then `--tool themida` and keep whichever dump verifies",
         )
     if parsed.get("arch") == "x86-64":

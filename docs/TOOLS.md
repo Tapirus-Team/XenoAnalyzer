@@ -78,7 +78,7 @@ required：`fast-decomp`、`xa-emu`、`yara-x`、Python 依赖（`lief`、`capst
   - 元数据固定写在 `<out>.imports.json`，顶层是 `{image_base, imports: {module: [{symbol, iat_rva, iat_va, runtime_address}]}}`；只有模块/条目统计，没有 unresolved 字段。
   - 导入模块解析只查“输入文件旁边的同名 DLL”，catalog 是快照：遇到 `module missing from catalog <dll>` 时 wrapper 把样本复制到 `artifacts/unpack/vmp/input/`，把该 DLL 从样本目录或 `System32` 放到同级后重试（≤8 个）。实测 `WINSPOOL.DRV` 不在 catalog，补上后 5s 完成 26.1 MB dump；DLL 只用于导出元数据，不执行任何代码。
   - 不 devirtualize；wrapper/encoded import 的线索在 dump 的 `.idata`/`.devirt` 节与反编译阶段。
-  - `.fptable` 是 UCRT 的函数指针缓存节（Windows SDK 10.0.26100 起），**不是**保护器特征，不要加进 protector 规则；常见打包布局是原始节 `raw_size==0` + 匿名可执行节 + 入口落在匿名节（triage 记为 `generic-packer`，route 为 `unsupported`，不指家族）。
+  - `.fptable` 是 UCRT 的函数指针缓存节（Windows SDK 10.0.26100 起），**不是**保护器特征，不要加进 protector 规则；常见打包布局是原始节 `raw_size==0` + 匿名可执行节 + 入口落在匿名节（triage 记为 `generic-packer`，route 为 `unsupported`，不指家族）；入口所在节高熵时 YARA 仅追加 `vmp`（medium）疑点，仍不改路由。
   - `vmp-unpack` 的成功判据是模拟执行进入被写过的 packed range（`EmulationReachedUnpackedEntry`），没有 VMProtect 签名检查，版本一律 `unknown`；dump 通过只表示“认领成功”。真正入口看 `--trace` 的 `trace_*/events.jsonl`，wrapper 写进 `summary.oep` 与 stage summary（`OEP 0x… (from trace)`）；dump 的 `AddressOfEntryPoint` 仍是壳 stub。
   - catalog 查找的是 exe 同级的 `vmp-unpack/catalog/`（`project_root()` 指向 `<exe>/vmp-unpack`），因此 `xa install tools` 必须把 `vmp-unpack/` 目录一起复制。
 

@@ -66,6 +66,23 @@ rule XA_Protector_VMP_Encrypted
         )
 }
 
+rule XA_Protector_VMP_Stripped
+{
+    meta:
+        description = "High-entropy entry section (stripped VMProtect suspect)"
+        family = "vmp"
+        source = "vmp-version-detector unnamed high-entropy exec section; VMPStatic 3.10+ heuristic"
+    condition:
+        pe.is_pe and
+        for any i in (0..pe.number_of_sections - 1) : (
+            pe.sections[i].raw_data_size >= 4096 and
+            (pe.sections[i].characteristics & 0x20000000) != 0 and
+            math.entropy(pe.sections[i].raw_data_offset, pe.sections[i].raw_data_size) >= 7.4 and
+            pe.entry_point >= pe.sections[i].raw_data_offset and
+            pe.entry_point < pe.sections[i].raw_data_offset + pe.sections[i].raw_data_size
+        )
+}
+
 rule XA_Protector_Themida
 {
     meta:
@@ -107,17 +124,13 @@ rule XA_Protector_TVM
 rule XA_Protector_TVM_Marker
 {
     meta:
-        description = "Tencent TVM bytecode marker"
+        description = "Tencent TVM bytecode marker (section-name independent)"
         family = "tvm"
         source = "DIE protector_Tencent_VM.2.sg"
     strings:
         $m = { 21 6D 64 62 3D [16] 21 73 65 65 64 3D }
     condition:
-        pe.is_pe and
-        for any i in (0..pe.number_of_sections - 1) : (
-            pe.sections[i].name startswith ".tvm0"
-        ) and
-        any of ($m)
+        pe.is_pe and any of ($m)
 }
 
 rule XA_Protector_UPX
