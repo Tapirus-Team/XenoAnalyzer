@@ -31,9 +31,10 @@ TOOLS = (
     ("unthemidator.exe", False),
 )
 TOOL_DATA = ("catalog.json", "catalog_32.json", "modules", "vmp-unpack")
+TOOLS_BUNDLE_COMMIT = "9ba64a563580b4912a8720b51b91aca801c1647a"
 TOOLS_BUNDLE_URL = (
-    "https://raw.githubusercontent.com/Tapirus-Team/XAnalyzer/main/"
-    "vendor/xanalyzer-tools-win64.zip"
+    "https://raw.githubusercontent.com/Tapirus-Team/XAnalyzer/"
+    f"{TOOLS_BUNDLE_COMMIT}/vendor/xanalyzer-tools-win64.zip"
 )
 TOOLS_BUNDLE_SHA256 = "a4b298186be290f340b205ae46542f0df1d8b0a52eaa44ad9cc531377cb8b474"
 

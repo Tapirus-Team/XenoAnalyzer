@@ -147,6 +147,12 @@ def test_tools_bundle_matches_pinned_sha256():
     assert hashlib.sha256(bundle.read_bytes()).hexdigest() == install.TOOLS_BUNDLE_SHA256
 
 
+def test_tools_bundle_url_is_commit_pinned():
+    assert len(install.TOOLS_BUNDLE_COMMIT) == 40
+    assert install.TOOLS_BUNDLE_COMMIT in install.TOOLS_BUNDLE_URL
+    assert "/main/" not in install.TOOLS_BUNDLE_URL
+
+
 def test_install_tools_downloads_bundle(tmp_path):
     bin_dir = _tools_bundle(tmp_path / "bundle")
     archive = tmp_path / "tools.zip"

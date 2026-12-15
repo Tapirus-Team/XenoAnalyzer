@@ -18,7 +18,7 @@ uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install tools --from
 uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install tools --url <zip> --sha256 <digest>
 ```
 
-安装目标是 `Settings.repo/bin`（uvx 默认 `~/.xanalyzer/bin`）；`--from` 用离线 checkout/bundle，`--force` 覆盖已有文件，`--dry-run` 只打印计划。bundle 由 `scripts/package_tools.py` 生成。
+安装目标是 `Settings.repo/bin`（uvx 默认 `~/.xanalyzer/bin`）；`--from` 用离线 checkout/bundle，`--force` 覆盖已有文件，`--dry-run` 只打印计划。bundle 由 `scripts/package_tools.py` 生成；默认 URL 钉在包含该 zip 的 commit，更新工具时发布新文件/commit 并同步 `TOOLS_BUNDLE_SHA256`。
 
 | feature | 依赖 | 缺失后果 |
 | --- | --- | --- |

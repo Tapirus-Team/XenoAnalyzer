@@ -33,6 +33,7 @@ def main(argv: list[str] | None = None) -> int:
         default=DEFAULT_OUT,
         help=f"bundle path (default: {DEFAULT_OUT})",
     )
+    parser.add_argument("--force", action="store_true", help="overwrite an existing bundle")
     args = parser.parse_args(argv)
 
     paths = [ROOT / name for name in FILES]
@@ -41,6 +42,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("missing files (build them first): " + ", ".join(missing))
 
     out = args.out.resolve()
+    if out.exists() and not args.force:
+        parser.error(f"{out} exists; publish a new path or pass --force")
     out.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for name, path in zip(FILES, paths):
