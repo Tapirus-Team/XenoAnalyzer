@@ -217,6 +217,46 @@ def test_install_tools_copies_tvm_source(tmp_path, monkeypatch):
     assert calls
 
 
+def test_install_tools_dry_run_uses_bundle_tvm_source(tmp_path, monkeypatch):
+    bin_dir = _tools_bundle(tmp_path / "bundle")
+    source = bin_dir.parent / "tvm-recover"
+    source.mkdir()
+    (source / "requirements.txt").write_text("", encoding="utf-8")
+    monkeypatch.setattr(install.shutil, "which", lambda name: "uv")
+    repo = tmp_path / "repo"
+
+    result = install.install_tools(bin_dir, repo, dry_run=True)
+
+    assert result["tvm"]["status"] == "would-install"
+    assert not (repo / "3rdparty" / "tvm-recover").exists()
+    assert not (repo / "bin").exists()
+
+
+def test_install_tools_reuses_existing_tvm_source(tmp_path, monkeypatch):
+    bin_dir = _tools_bundle(tmp_path / "bundle")
+    source = bin_dir.parent / "tvm-recover"
+    source.mkdir()
+    (source / "requirements.txt").write_text("", encoding="utf-8")
+    dest = tmp_path / "repo" / "3rdparty" / "tvm-recover"
+    dest.mkdir(parents=True)
+    (dest / "requirements.txt").write_text("", encoding="utf-8")
+    (dest / "marker.txt").write_text("keep", encoding="utf-8")
+    calls = []
+    monkeypatch.setattr(
+        install,
+        "install_tvm_venv",
+        lambda repo, **kwargs: calls.append(kwargs["source"])
+        or {"ok": True, "status": "ready"},
+    )
+
+    result = install.install_tools(bin_dir, tmp_path / "repo")
+
+    assert result["tvm"]["status"] == "ready"
+    assert (dest / "marker.txt").read_text(encoding="utf-8") == "keep"
+    assert calls == [dest]
+    assert {row["name"]: row["action"] for row in result["installed"]}["tvm-recover"] == "reused"
+
+
 def test_install_tvm_venv_runs_uv(tmp_path, monkeypatch):
     source = tmp_path / "3rdparty" / "tvm-recover"
     source.mkdir(parents=True)

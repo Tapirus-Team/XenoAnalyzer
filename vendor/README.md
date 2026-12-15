@@ -4,7 +4,8 @@
 `3rdparty/tvm-recover/`. `xa install tools` downloads it from this repository, verifies
 the SHA-256 pinned in `src/xanalyzer/install.py`, copies `bin/` into `$XA_HOME/bin`
 (default `~/.xanalyzer/bin`), and installs the TVM source under
-`$XA_HOME/3rdparty/tvm-recover`.
+`$XA_HOME/3rdparty/tvm-recover`. An existing valid TVM source is reused; `--force`
+replaces it.
 
 The default URL is pinned to the commit that contains this file. Do not overwrite a
 published bundle: publish a new file, commit it, then update `TOOLS_BUNDLE_COMMIT` and

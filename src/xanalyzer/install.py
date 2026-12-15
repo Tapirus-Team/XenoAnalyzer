@@ -211,10 +211,12 @@ def inspect_tools(repo: Path) -> dict[str, Any]:
     }
 
 
-def install_tvm_venv(repo: Path, *, dry_run: bool = False) -> dict[str, Any]:
+def install_tvm_venv(
+    repo: Path, *, source: Path | None = None, dry_run: bool = False
+) -> dict[str, Any]:
     """Create the Python 3.13 TVM venv and install its pinned dependencies."""
     repo = Path(repo).expanduser()
-    source = repo / "3rdparty" / "tvm-recover"
+    source = Path(source).expanduser() if source is not None else repo / "3rdparty" / "tvm-recover"
     requirements = source / "requirements.txt"
     if not requirements.is_file():
         raise XaError(f"tvm source missing: {requirements}", code="install.tvm")
@@ -276,6 +278,23 @@ def install_tvm_venv(repo: Path, *, dry_run: bool = False) -> dict[str, Any]:
     return {"ok": True, "status": "installed", "venv": str(venv), "python": str(python)}
 
 
+def _tvm_plan(
+    tvm_source: Path | None, tvm_dest: Path, *, force: bool
+) -> tuple[bool, bool, list[Path]]:
+    """Return (copy, reuse, conflicts) for installing the TVM source."""
+    if tvm_source is None:
+        return False, False, []
+    if tvm_source.resolve() == tvm_dest.resolve():
+        return False, True, []
+    if not tvm_dest.exists():
+        return True, False, []
+    if (tvm_dest / "requirements.txt").is_file() and not force:
+        return False, True, []
+    if force:
+        return True, False, []
+    return False, False, [tvm_dest]
+
+
 def install_tools(
     source: Path | None,
     repo: Path,
@@ -329,7 +348,7 @@ def install_tools(
         entries += [(name, source_bin / name) for name in TOOL_DATA if (source_bin / name).exists()]
         target = repo / "bin"
         tvm_dest = repo / "3rdparty" / "tvm-recover"
-        copy_tvm = tvm_source is not None and tvm_source.resolve() != tvm_dest.resolve()
+        copy_tvm, reuse_tvm, tvm_conflicts = _tvm_plan(tvm_source, tvm_dest, force=force)
         installed = []
         missing = [
             name for name, required in TOOLS if not required and not (source_bin / name).exists()
@@ -337,11 +356,9 @@ def install_tools(
         if tvm_source is None:
             missing.append("tvm-recover")
 
-        existing = []
+        existing = list(tvm_conflicts)
         if target.resolve() != source_bin.resolve():
             existing += [target / name for name, _ in entries if (target / name).exists()]
-        if copy_tvm and tvm_dest.exists():
-            existing.append(tvm_dest)
         if existing and not force:
             joined = ", ".join(str(path) for path in existing)
             raise XaError(
@@ -364,23 +381,28 @@ def install_tools(
                     action = "installed"
                 installed.append({"name": name, "path": str(dest), "action": action})
             if tvm_source is not None:
-                action = "reused" if not copy_tvm else ("would-install" if dry_run else "installed")
-                if copy_tvm and not dry_run:
-                    if tvm_dest.exists():
-                        _remove(tvm_dest)
-                    tvm_dest.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copytree(tvm_source, tvm_dest)
+                if copy_tvm:
+                    action = "would-install" if dry_run else "installed"
+                    if not dry_run:
+                        if tvm_dest.exists():
+                            _remove(tvm_dest)
+                        tvm_dest.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copytree(tvm_source, tvm_dest)
+                else:
+                    action = "reused"
                 installed.append(
                     {"name": "tvm-recover", "path": str(tvm_dest), "action": action}
                 )
         except OSError as exc:
             raise XaError(f"tool install failed: {exc}", code="install.tools") from exc
 
-        tvm = (
-            install_tvm_venv(repo, dry_run=dry_run)
-            if tvm_source is not None
-            else None
-        )
+        if tvm_source is None:
+            tvm = None
+        else:
+            venv_source = (
+                tvm_dest if reuse_tvm or (copy_tvm and not dry_run) else tvm_source
+            )
+            tvm = install_tvm_venv(repo, source=venv_source, dry_run=dry_run)
 
         return {
             "ok": True,
