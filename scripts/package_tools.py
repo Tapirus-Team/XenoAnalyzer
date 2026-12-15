@@ -37,9 +37,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     out = args.out.resolve()
-    if out == DEFAULT_OUT.resolve() and out.exists():
+    if out == DEFAULT_OUT.resolve():
         # Old clients download this path with a pinned sha256; never replace it.
-        parser.error(f"{out} is the published legacy bundle; pass --out with a new file name")
+        parser.error(
+            f"{out} is the published legacy bundle; pass --out with a new file name "
+            "(restore it with: git checkout -- vendor/xanalyzer-tools-win64.zip)"
+        )
 
     paths = [ROOT / name for name in FILES]
     missing = [name for name, path in zip(FILES, paths) if not path.is_file()]
