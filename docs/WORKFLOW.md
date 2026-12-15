@@ -57,7 +57,7 @@ uv run xa fd open --ws $ws --json
 
 `xa unpack` 在成功后把 dump 复制到 `active/`、切换 `active_sample`，并自动记一条 `triage:dump`。
 
-打包器常把原始节的 raw data 清零、把镜像放进匿名可执行节（本例即如此，完全没有 `.vmp0/.vmp1`）。这种样本的 triage 结果是 `generic-packer`（high）/ `route=unsupported`，**不是** `route=vmp`；若入口所在的可执行节高熵，YARA 还会给出 `vmp`（medium）的 stripped-VM 疑点，但仅凭该疑点不自动改路由。此时用显式 `--tool vmp` 尝试。注意 `vmp-unpack` 是通用模拟脱壳器：成功条件是模拟执行进入被写过的 packed range，**不是** VMProtect 签名检查（summary 里版本也写 `unknown`），所以 dump 通过 `unpack.dump` 只表示“该工具认领了这个样本”，不等于家族已证实。实测记录：`tests/bin/YY83Fq1.exe`（11.9 MB，8 节，其中 3 个原始节 raw=0、两个匿名节、entry 0x14179fd2b，18 个导入模块）→ vmp-unpack 5s 产出 26.1 MB dump、696 条导入 / 18 模块、code entropy 4.84，`--trace` 的真实 OEP `0x140312eb8`，`triage:dump` 路由 `native-x64`，fast-decomp 打开 218,422 个函数；同一样本用 `--tool themida` 4s 失败（`themida v3: discover handler: failed to disassemble function`），未产出 dump，因此家族记为“vmp-unpack 可脱壳、归属未证实”。
+打包器常把原始节的 raw data 清零、把镜像放进匿名可执行节（本例即如此，完全没有 `.vmp0/.vmp1`）。这种样本的 triage 结果是 `generic-packer`（high）/ `route=unsupported`，**不是** `route=vmp`；若入口所在的匿名可执行节高熵，YARA 还会给出 `vmp`（medium）的 stripped-VM 疑点，但仅凭该疑点不自动改路由。此时用显式 `--tool vmp` 尝试。注意 `vmp-unpack` 是通用模拟脱壳器：成功条件是模拟执行进入被写过的 packed range，**不是** VMProtect 签名检查（summary 里版本也写 `unknown`），所以 dump 通过 `unpack.dump` 只表示“该工具认领了这个样本”，不等于家族已证实。实测记录：`tests/bin/YY83Fq1.exe`（11.9 MB，8 节，其中 3 个原始节 raw=0、两个匿名节、entry 0x14179fd2b，18 个导入模块）→ vmp-unpack 5s 产出 26.1 MB dump、696 条导入 / 18 模块、code entropy 4.84，`--trace` 的真实 OEP `0x140312eb8`，`triage:dump` 路由 `native-x64`，fast-decomp 打开 218,422 个函数；同一样本用 `--tool themida` 4s 失败（`themida v3: discover handler: failed to disassemble function`），未产出 dump，因此家族记为“vmp-unpack 可脱壳、归属未证实”。
 
 | 期望 artifact | 门禁通过条件 |
 | --- | --- |
