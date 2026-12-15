@@ -43,7 +43,7 @@ ELF_MACHINES = {
     40: ("arm", 32),
 }
 
-VMP_SECTIONS = (".vmp0", ".vmp1", ".vmp2")
+VMP_SECTIONS = (".vmp0", ".vmp1", ".vmp2", ".vmp3")
 THEMIDA_SECTIONS = (".themida", ".winlice")
 UPX_SECTIONS = ("UPX0", "UPX1")
 THEMIDA_STRINGS = ("themida", "winlicense")

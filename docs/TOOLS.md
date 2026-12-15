@@ -122,7 +122,7 @@ required：`fast-decomp`、`xa-emu`、`yara-x`、Python 依赖（`lief`、`capst
   - `add_source` 自己会抛 `CompileError`，异常与 `errors()`/`warnings()` 都要处理；错误统一成 `{title,text,line,column,code}`。
   - 单文件超过 1GB 直接跳过，记录在 scan 结果的 `skipped` 里。
   - 不扫原始 APK 判内容；扫提取后的 `classes*.dex`/`.so`。
-  - YARA-X 与旧 YARA 语法有差异，只用 `rules/protectors.yara` 与生成模板里的保守语法（字符串、hex、`uint16/uint32`、`of them`）。
+  - YARA-X 与旧 YARA 语法有差异；`rules/protectors.yara` 用 `pe`/`math` 模块做结构校验（section 名、entry point、熵），生成模板仍只用保守语法（字符串、hex、`uint16/uint32`、`of them`）。
 - 门禁：`yara.features`（draft 至少有 1 条规则且编译通过；没有独特候选时为空 draft → `partial`）、`yara.compile`、`yara.validate`（命中目标 + baseline 0 命中）。APK 工作区用 DEX 守卫，目标为提取的 `classes*.dex`。
 
 ## 8. 模拟（xa-emu / unicorn）

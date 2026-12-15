@@ -145,6 +145,31 @@ def test_protector_rules_compile_and_hit_vmp_fixture():
     assert "XA_Protector_VMP" not in yara_tool.matching_names(clean)
 
 
+def test_protector_rules_require_a_parsed_pe(tmp_path):
+    rules = triage.PROTECTOR_RULES
+    compiled = yara_tool.compile_file(rules)
+    blob = tmp_path / "not-a-pe.bin"
+    blob.write_bytes(b"MZ" + b"\0" * 64 + b".vmp0" + b".tvm0")
+
+    scan = yara_tool.scan_bytes(compiled["rules"], blob.read_bytes())
+
+    assert scan["ok"]
+    assert yara_tool.matching_names(scan) == []
+
+
+def test_tvm_marker_rule(tmp_path):
+    compiled = yara_tool.compile_file(triage.PROTECTOR_RULES)
+    data = fake_pe("fake_pe_tvm0.exe").read_bytes()
+    data += b"!mdb=" + b"A" * 16 + b"!seed="
+    blob = tmp_path / "tvm-marker.exe"
+    blob.write_bytes(data)
+
+    scan = yara_tool.scan_bytes(compiled["rules"], data)
+
+    assert scan["ok"]
+    assert "XA_Protector_TVM_Marker" in yara_tool.matching_names(scan)
+
+
 def test_analyze_pe_fixture():
     result = triage.analyze(pe_gnu_marker())
     assert result["format"] == "PE"
