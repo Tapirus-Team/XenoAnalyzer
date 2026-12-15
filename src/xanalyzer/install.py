@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import subprocess
 import sysconfig
 import tempfile
 import urllib.request
@@ -31,12 +32,16 @@ TOOLS = (
     ("unthemidator.exe", False),
 )
 TOOL_DATA = ("catalog.json", "catalog_32.json", "modules", "vmp-unpack")
+TOOLS_BUNDLE_FILE = "xanalyzer-tools-win64-2.zip"
 TOOLS_BUNDLE_COMMIT = "9ba64a563580b4912a8720b51b91aca801c1647a"
 TOOLS_BUNDLE_URL = (
     "https://raw.githubusercontent.com/Tapirus-Team/XAnalyzer/"
-    f"{TOOLS_BUNDLE_COMMIT}/vendor/xanalyzer-tools-win64.zip"
+    f"{TOOLS_BUNDLE_COMMIT}/vendor/{TOOLS_BUNDLE_FILE}"
 )
-TOOLS_BUNDLE_SHA256 = "a4b298186be290f340b205ae46542f0df1d8b0a52eaa44ad9cc531377cb8b474"
+TOOLS_BUNDLE_SHA256 = "e178e41b0607c3881d40eb4a6fc1ea5434a0be5b91baf8347658d2f673f6fffe"
+TVM_PYTHON = "3.13"
+TVM_LLVMLITE_PIN = "llvmlite==0.50.0"
+TVM_EXTRA = ("z3-solver",)
 
 
 def default_mcp_path() -> Path:
@@ -154,19 +159,26 @@ def _downloaded_tools(url: str, digest: str) -> Iterator[Path]:
             _extract_zip(archive, root)
         except (OSError, zipfile.BadZipFile) as exc:
             raise XaError(f"invalid tools bundle: {exc}", code="install.tools") from exc
-        yield _tools_bin(root)
+        yield root
 
 
-def _tools_bin(source: Path) -> Path:
+def _source_root(source: Path) -> Path:
     source = Path(source).expanduser()
     if (source / "bin").is_dir():
-        return source / "bin"
-    if (source / "fast-decomp.exe").is_file():
         return source
+    if source.name == "bin" and (source / "fast-decomp.exe").is_file():
+        return source.parent
     raise XaError(
         f"tools not found: {source / 'bin'} or {source / 'fast-decomp.exe'}",
         code="install.tools",
     )
+
+
+def _tvm_source(root: Path) -> Path | None:
+    for candidate in (Path(root) / "tvm-recover", Path(root) / "3rdparty" / "tvm-recover"):
+        if (candidate / "requirements.txt").is_file():
+            return candidate
+    return None
 
 
 def inspect_tools(repo: Path) -> dict[str, Any]:
@@ -179,6 +191,8 @@ def inspect_tools(repo: Path) -> dict[str, Any]:
             {"name": name, "required": required, "path": str(path), "present": path.is_file()}
         )
     missing_required = [row["name"] for row in tools if row["required"] and not row["present"]]
+    tvm_source = repo / "3rdparty" / "tvm-recover"
+    tvm_python = repo / ".venvs" / "tvm" / "Scripts" / "python.exe"
     return {
         "ok": not missing_required,
         "repo": str(repo),
@@ -188,7 +202,78 @@ def inspect_tools(repo: Path) -> dict[str, Any]:
         "missing_optional": [
             row["name"] for row in tools if not row["required"] and not row["present"]
         ],
+        "tvm": {
+            "source": str(tvm_source),
+            "source_present": (tvm_source / "requirements.txt").is_file(),
+            "python": str(tvm_python),
+            "python_present": tvm_python.is_file(),
+        },
     }
+
+
+def install_tvm_venv(repo: Path, *, dry_run: bool = False) -> dict[str, Any]:
+    """Create the Python 3.13 TVM venv and install its pinned dependencies."""
+    repo = Path(repo).expanduser()
+    source = repo / "3rdparty" / "tvm-recover"
+    requirements = source / "requirements.txt"
+    if not requirements.is_file():
+        raise XaError(f"tvm source missing: {requirements}", code="install.tvm")
+    venv = repo / ".venvs" / "tvm"
+    python = venv / "Scripts" / "python.exe"
+    probe = [str(python), "-c", "import capstone, llvmlite, z3"]
+    if not dry_run and python.is_file():
+        run = subprocess.run(probe, capture_output=True, text=True, timeout=120, check=False)
+        if run.returncode == 0:
+            return {"ok": True, "status": "ready", "venv": str(venv), "python": str(python)}
+
+    uv = shutil.which("uv")
+    if uv is None:
+        raise XaError("uv not found; install uv or set XA_TVM_PYTHON", code="install.tvm")
+    commands = []
+    if not python.is_file():
+        commands.append([uv, "venv", "--python", TVM_PYTHON, str(venv)])
+    commands.append(
+        [
+            uv,
+            "pip",
+            "install",
+            "--python",
+            str(python),
+            "-r",
+            str(requirements),
+            TVM_LLVMLITE_PIN,
+            *TVM_EXTRA,
+        ]
+    )
+    if dry_run:
+        return {
+            "ok": True,
+            "dry_run": True,
+            "status": "would-install",
+            "venv": str(venv),
+            "python": str(python),
+            "commands": commands,
+        }
+
+    for argv in commands:
+        try:
+            run = subprocess.run(argv, capture_output=True, text=True, timeout=1800, check=False)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise XaError(f"tvm venv command failed: {exc}", code="install.tvm") from exc
+        if run.returncode != 0:
+            detail = (run.stderr or run.stdout).strip().splitlines()
+            raise XaError(
+                f"tvm venv command failed: {' '.join(argv)}: {detail[-1] if detail else ''}",
+                code="install.tvm",
+            )
+    run = subprocess.run(probe, capture_output=True, text=True, timeout=120, check=False)
+    if run.returncode != 0:
+        detail = (run.stderr or run.stdout).strip().splitlines()
+        raise XaError(
+            f"tvm venv import check failed: {detail[-1] if detail else ''}",
+            code="install.tvm",
+        )
+    return {"ok": True, "status": "installed", "venv": str(venv), "python": str(python)}
 
 
 def install_tools(
@@ -207,24 +292,28 @@ def install_tools(
         source_label: str | None = None
         if source is not None:
             try:
-                source_label = str(_tools_bin(source))
+                source_label = str(_source_root(source))
             except XaError:
                 pass
         return {"dry_run": dry_run, "source": source_label, **inspect_tools(repo)}
 
+    bundle_url: str | None = None
+    digest: str | None = None
     if source is None:
         bundle_url = url or TOOLS_BUNDLE_URL
         digest = sha256 or TOOLS_BUNDLE_SHA256
         if url and not sha256:
             raise XaError("--url requires --sha256", code="install.tools")
-        source_label = bundle_url
-    else:
-        source_bin = _tools_bin(source)
-        source_label = str(source_bin)
 
     with ExitStack() as stack:
         if source is None:
-            source_bin = stack.enter_context(_downloaded_tools(bundle_url, digest))
+            root = stack.enter_context(_downloaded_tools(bundle_url, digest))
+            source_label = bundle_url
+        else:
+            root = _source_root(source)
+            source_label = str(root)
+        source_bin = root / "bin"
+        tvm_source = _tvm_source(root)
         missing_required = [
             name for name, required in TOOLS if required and not (source_bin / name).is_file()
         ]
@@ -239,34 +328,59 @@ def install_tools(
         ]
         entries += [(name, source_bin / name) for name in TOOL_DATA if (source_bin / name).exists()]
         target = repo / "bin"
+        tvm_dest = repo / "3rdparty" / "tvm-recover"
+        copy_tvm = tvm_source is not None and tvm_source.resolve() != tvm_dest.resolve()
         installed = []
         missing = [
             name for name, required in TOOLS if not required and not (source_bin / name).exists()
         ]
+        if tvm_source is None:
+            missing.append("tvm-recover")
+
+        existing = []
         if target.resolve() != source_bin.resolve():
-            existing = [target / name for name, _ in entries if (target / name).exists()]
-            if existing and not force:
-                joined = ", ".join(str(path) for path in existing)
-                raise XaError(
-                    f"already installed: {joined}; rerun with --force", code="install.tools"
-                )
-            try:
+            existing += [target / name for name, _ in entries if (target / name).exists()]
+        if copy_tvm and tvm_dest.exists():
+            existing.append(tvm_dest)
+        if existing and not force:
+            joined = ", ".join(str(path) for path in existing)
+            raise XaError(
+                f"already installed: {joined}; rerun with --force", code="install.tools"
+            )
+
+        try:
+            if not dry_run:
+                target.mkdir(parents=True, exist_ok=True)
+            for name, origin in entries:
+                dest = target / name
+                action = "would-install"
                 if not dry_run:
-                    target.mkdir(parents=True, exist_ok=True)
-                for name, origin in entries:
-                    dest = target / name
-                    action = "would-install"
-                    if not dry_run:
-                        if dest.exists():
-                            _remove(dest)
-                        if origin.is_dir():
-                            shutil.copytree(origin, dest)
-                        else:
-                            shutil.copy2(origin, dest)
-                        action = "installed"
-                    installed.append({"name": name, "path": str(dest), "action": action})
-            except OSError as exc:
-                raise XaError(f"tool install failed: {exc}", code="install.tools") from exc
+                    if dest.exists():
+                        _remove(dest)
+                    if origin.is_dir():
+                        shutil.copytree(origin, dest)
+                    else:
+                        shutil.copy2(origin, dest)
+                    action = "installed"
+                installed.append({"name": name, "path": str(dest), "action": action})
+            if tvm_source is not None:
+                action = "reused" if not copy_tvm else ("would-install" if dry_run else "installed")
+                if copy_tvm and not dry_run:
+                    if tvm_dest.exists():
+                        _remove(tvm_dest)
+                    tvm_dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copytree(tvm_source, tvm_dest)
+                installed.append(
+                    {"name": "tvm-recover", "path": str(tvm_dest), "action": action}
+                )
+        except OSError as exc:
+            raise XaError(f"tool install failed: {exc}", code="install.tools") from exc
+
+        tvm = (
+            install_tvm_venv(repo, dry_run=dry_run)
+            if tvm_source is not None
+            else None
+        )
 
         return {
             "ok": True,
@@ -276,6 +390,7 @@ def install_tools(
             "bin": str(target),
             "installed": installed,
             "missing": missing,
+            "tvm": tvm,
         }
 
 

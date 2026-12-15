@@ -9,7 +9,7 @@ python scripts/build_tools.py --only fast-decomp,xa-emu
 python scripts/build_tools.py --rebuild       # 强制重编 unthemidator 等
 ```
 
-`uvx` 安装的包不携带 native 工具。默认从仓库下载固定 SHA-256 的 `vendor/xanalyzer-tools-win64.zip`：
+`uvx` 安装的包不携带 native 工具与 TVM 运行时。默认从仓库下载固定 SHA-256 的 `vendor/xanalyzer-tools-win64-2.zip`：
 
 ```powershell
 uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install tools
@@ -18,7 +18,7 @@ uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install tools --from
 uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install tools --url <zip> --sha256 <digest>
 ```
 
-安装目标是 `Settings.repo/bin`（uvx 默认 `~/.xanalyzer/bin`）；`--from` 用离线 checkout/bundle，`--force` 覆盖已有文件，`--dry-run` 只打印计划。bundle 由 `scripts/package_tools.py` 生成；默认 URL 钉在包含该 zip 的 commit，更新工具时发布新文件/commit 并同步 `TOOLS_BUNDLE_SHA256`。
+安装目标是 `Settings.repo/bin`（uvx 默认 `~/.xanalyzer/bin`）；`--from` 用离线 checkout/bundle，`--force` 覆盖已有文件，`--dry-run` 只打印计划。bundle 还含 `tvm-recover/` 源码，安装到 `$XA_HOME/3rdparty/tvm-recover`，并创建 `$XA_HOME/.venvs/tvm`。bundle 由 `scripts/package_tools.py` 生成；默认 URL 钉在包含该 zip 的 commit，更新工具时发布新文件/commit 并同步 `TOOLS_BUNDLE_SHA256`。
 
 | feature | 依赖 | 缺失后果 |
 | --- | --- | --- |
@@ -96,7 +96,7 @@ required：`fast-decomp`、`xa-emu`、`yara-x`、Python 依赖（`lief`、`capst
 
 ## 5. tvm-recover
 
-- 构建：`uv venv --python 3.13 .venvs/tvm`，再 `uv pip install -r 3rdparty/tvm-recover/requirements.txt llvmlite==0.50.0 z3-solver`。
+- 构建：源码仓库执行 `uv venv --python 3.13 .venvs/tvm`，再 `uv pip install -r 3rdparty/tvm-recover/requirements.txt llvmlite==0.50.0 z3-solver`；`uvx` 安装时 `xa install tools` 会把 bundle 里的 `tvm-recover/` 复制到 `$XA_HOME/3rdparty/tvm-recover`，并用同样命令创建 `$XA_HOME/.venvs/tvm`。`uv` 不在 PATH 时报 `install.tvm`，Python 3.13 由 `uv` 按需下载。
 - 运行方式：`tools/tvm_bridge.py` 在 tvm venv 里执行，`PYTHONPATH` 前置 `<tvm_root>/engine`，cwd 为 `engine/`；命令 `scan <module>`、`devirt <module> --out DIR [--root 0x..] [--steps N] [--blocks N]`、`info <module>`，stdout 只输出一个 JSON。
 - 坑：
   - 必须 Python 3.13；缺 venv 报 `tvm.python`。

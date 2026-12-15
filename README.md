@@ -89,7 +89,7 @@ uv tool install git+https://github.com/Tapirus-Team/XAnalyzer
 xa install mcp
 ```
 
-`uvx` installs the Python CLI, bundled skills, and protector rules; the native toolchain is not in the wheel. Install the pinned Windows x64 bundle into the uvx data root:
+`uvx` installs the Python CLI, bundled skills, and protector rules; the native toolchain and TVM runtime are not in the wheel. Install the pinned Windows x64 bundle into the uvx data root:
 
 ```powershell
 uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install tools
@@ -97,7 +97,7 @@ uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install tools --chec
 uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa doctor --json
 ```
 
-The installer downloads the bundle from this repository, verifies its pinned SHA-256, and copies the binaries and catalogs into `~/.xanalyzer/bin`. No checkout is required. For an offline install, build the tools with `python scripts/bootstrap.py` and pass `--from <checkout>`; for a mirror, pass `--url <zip> --sha256 <digest>`. Installed tools and workspaces live under `~/.xanalyzer` by default; `XA_HOME` overrides it. Ghidra and the JDK are still downloaded on the first PE32 decompilation. Missing tools are reported by `xa doctor` and analysis stages record `NOT_RUN`. After the package is published to PyPI, `uvx xanalyzer` is equivalent.
+The installer downloads the bundle from this repository, verifies its pinned SHA-256, and copies the binaries and catalogs into `~/.xanalyzer/bin`. The same bundle carries the `tvm-recover` source; the installer copies it to `~/.xanalyzer/3rdparty/tvm-recover` and uses `uv` to create `~/.xanalyzer/.venvs/tvm` with Python 3.13, capstone, llvmlite, and z3-solver. No checkout is required. For an offline install, build the tools with `python scripts/bootstrap.py` and pass `--from <checkout>`; for a mirror, pass `--url <zip> --sha256 <digest>`. Installed tools and workspaces live under `~/.xanalyzer` by default; `XA_HOME` overrides it. Ghidra and the JDK are still downloaded on the first PE32 decompilation. Missing tools are reported by `xa doctor` and analysis stages record `NOT_RUN`. After the package is published to PyPI, `uvx xanalyzer` is equivalent.
 
 ## Commands
 
@@ -348,7 +348,7 @@ uv tool install git+https://github.com/Tapirus-Team/XAnalyzer
 xa install mcp
 ```
 
-`uvx` 安装 Python CLI、内置 skill 与 protector 规则，native 工具链不在 wheel 里。安装仓库中固定的 Windows x64 bundle：
+`uvx` 安装 Python CLI、内置 skill 与 protector 规则，native 工具链与 TVM 运行时不在 wheel 里。安装仓库中固定的 Windows x64 bundle：
 
 ```powershell
 uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install tools
@@ -356,7 +356,7 @@ uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install tools --chec
 uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa doctor --json
 ```
 
-安装器会从本仓库下载 bundle，校验固定的 SHA-256，再把二进制与 catalog 复制到 `~/.xanalyzer/bin`，不需要源码 checkout。离线安装可先执行 `python scripts/bootstrap.py` 构建，再传 `--from <checkout>`；自定义镜像用 `--url <zip> --sha256 <digest>`。安装后的工具与 workspace 默认在 `~/.xanalyzer`，可用 `XA_HOME` 覆盖。Ghidra 与 JDK 仍在第一次 PE32 反编译时下载。缺失的工具由 `xa doctor` 报告，分析 stage 记 `NOT_RUN`。包发布到 PyPI 后，`uvx xanalyzer` 等价。
+安装器会从本仓库下载 bundle，校验固定的 SHA-256，再把二进制与 catalog 复制到 `~/.xanalyzer/bin`。同一 bundle 还带 `tvm-recover` 源码：安装器复制到 `~/.xanalyzer/3rdparty/tvm-recover`，并用 `uv` 创建 `~/.xanalyzer/.venvs/tvm`（Python 3.13 + capstone + llvmlite + z3-solver）。不需要源码 checkout。离线安装可先执行 `python scripts/bootstrap.py` 构建，再传 `--from <checkout>`；自定义镜像用 `--url <zip> --sha256 <digest>`。安装后的工具与 workspace 默认在 `~/.xanalyzer`，可用 `XA_HOME` 覆盖。Ghidra 与 JDK 仍在第一次 PE32 反编译时下载。缺失的工具由 `xa doctor` 报告，分析 stage 记 `NOT_RUN`。包发布到 PyPI 后，`uvx xanalyzer` 等价。
 
 ## 常用命令
 

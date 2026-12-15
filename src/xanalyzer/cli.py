@@ -196,7 +196,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_install_skills.add_argument("--dry-run", action="store_true", help="print the plan without writing")
     p_install_skills.set_defaults(func=cmd_install)
 
-    p_install_tools = install_sub.add_parser("tools", help="install prebuilt native tools")
+    p_install_tools = install_sub.add_parser(
+        "tools", help="install prebuilt native tools and the TVM runtime"
+    )
     _json_flag(p_install_tools)
     source = p_install_tools.add_mutually_exclusive_group()
     source.add_argument("--from", dest="source", help="checkout or bundle with bin/")
@@ -288,16 +290,24 @@ def cmd_install(args: argparse.Namespace) -> int:
             dry_run=args.dry_run,
         )
         lines = [f"repo   : {result['repo']}", f"bin    : {result['bin']}"]
+        tvm = result.get("tvm")
         if args.check:
             for row in result["tools"]:
                 state = "installed" if row["present"] else "missing"
                 flag = "required" if row["required"] else "optional"
                 lines.append(f"{row['name']:<18} {state:<10} {flag}")
+            tvm_state = result["tvm"]
+            source_state = "installed" if tvm_state["source_present"] else "missing"
+            python_state = "installed" if tvm_state["python_present"] else "missing"
+            lines.append(f"{'tvm-source':<18} {source_state:<10} optional")
+            lines.append(f"{'tvm-python':<18} {python_state:<10} optional")
         else:
             lines.append(f"source : {result['source']}")
             for item in result["installed"]:
                 lines.append(f"{item['action']} {item['name']} -> {item['path']}")
-            if result["missing"]:
+            if tvm is not None:
+                lines.append(f"tvm    : {tvm['status']} ({tvm['venv']})")
+            elif result["missing"]:
                 lines.append(f"missing optional: {', '.join(result['missing'])}")
             if result["dry_run"]:
                 lines.append("dry-run: no files written")

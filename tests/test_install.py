@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
 import zipfile
 from pathlib import Path
 
@@ -142,9 +143,14 @@ def test_install_tools_copies_bundle(tmp_path):
 
 
 def test_tools_bundle_matches_pinned_sha256():
-    bundle = Path(__file__).resolve().parents[1] / "vendor" / "xanalyzer-tools-win64.zip"
+    bundle = Path(__file__).resolve().parents[1] / "vendor" / install.TOOLS_BUNDLE_FILE
 
     assert hashlib.sha256(bundle.read_bytes()).hexdigest() == install.TOOLS_BUNDLE_SHA256
+    with zipfile.ZipFile(bundle) as archive:
+        names = set(archive.namelist())
+    assert "bin/fast-decomp.exe" in names
+    assert "tvm-recover/requirements.txt" in names
+    assert "tvm-recover/engine/core/devirt.py" in names
 
 
 def test_tools_bundle_url_is_commit_pinned():
@@ -192,6 +198,49 @@ def test_install_tools_requires_sha_for_custom_url(tmp_path):
         install.install_tools(None, tmp_path / "repo", url="https://example.invalid/tools.zip")
 
 
+def test_install_tools_copies_tvm_source(tmp_path, monkeypatch):
+    bin_dir = _tools_bundle(tmp_path / "bundle")
+    source = bin_dir.parent / "tvm-recover"
+    source.mkdir()
+    (source / "requirements.txt").write_text("", encoding="utf-8")
+    calls = []
+    monkeypatch.setattr(
+        install,
+        "install_tvm_venv",
+        lambda repo, **kwargs: calls.append(repo) or {"ok": True, "status": "installed"},
+    )
+
+    result = install.install_tools(bin_dir, tmp_path / "repo")
+
+    assert result["tvm"]["status"] == "installed"
+    assert (tmp_path / "repo" / "3rdparty" / "tvm-recover" / "requirements.txt").is_file()
+    assert calls
+
+
+def test_install_tvm_venv_runs_uv(tmp_path, monkeypatch):
+    source = tmp_path / "3rdparty" / "tvm-recover"
+    source.mkdir(parents=True)
+    (source / "requirements.txt").write_text("", encoding="utf-8")
+    calls = []
+    created = tmp_path / ".venvs" / "tvm" / "Scripts"
+
+    def fake_run(argv, **kwargs):
+        calls.append(argv)
+        if argv[1:3] == ["venv", "--python"]:
+            created.mkdir(parents=True)
+            (created / "python.exe").write_bytes(b"MZ")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    monkeypatch.setattr(install.shutil, "which", lambda name: "uv")
+    monkeypatch.setattr(install.subprocess, "run", fake_run)
+
+    result = install.install_tvm_venv(tmp_path)
+
+    assert result["status"] == "installed"
+    assert calls[0][1:4] == ["venv", "--python", install.TVM_PYTHON]
+    assert calls[1][1:3] == ["pip", "install"]
+
+
 def test_install_tools_requires_required_binaries(tmp_path):
     bin_dir = tmp_path / "bundle" / "bin"
     bin_dir.mkdir(parents=True)
@@ -207,7 +256,7 @@ def test_install_tools_check_reports_missing(tmp_path):
 
     assert result["ok"] is False
     assert "fast-decomp.exe" in result["missing_required"]
-    assert result["source"] == str(bin_dir)
+    assert result["source"] == str(bin_dir.parent)
 
 
 def test_toolchain_uses_custom_vmp_catalog(tmp_path, monkeypatch):
