@@ -366,20 +366,21 @@ def install_tools(
             )
 
         try:
-            if not dry_run:
-                target.mkdir(parents=True, exist_ok=True)
-            for name, origin in entries:
-                dest = target / name
-                action = "would-install"
+            if target.resolve() != source_bin.resolve():
                 if not dry_run:
-                    if dest.exists():
-                        _remove(dest)
-                    if origin.is_dir():
-                        shutil.copytree(origin, dest)
-                    else:
-                        shutil.copy2(origin, dest)
-                    action = "installed"
-                installed.append({"name": name, "path": str(dest), "action": action})
+                    target.mkdir(parents=True, exist_ok=True)
+                for name, origin in entries:
+                    dest = target / name
+                    action = "would-install"
+                    if not dry_run:
+                        if dest.exists():
+                            _remove(dest)
+                        if origin.is_dir():
+                            shutil.copytree(origin, dest)
+                        else:
+                            shutil.copy2(origin, dest)
+                        action = "installed"
+                    installed.append({"name": name, "path": str(dest), "action": action})
             if tvm_source is not None:
                 if copy_tvm:
                     action = "would-install" if dry_run else "installed"

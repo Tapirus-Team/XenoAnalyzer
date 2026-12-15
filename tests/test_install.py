@@ -217,6 +217,17 @@ def test_install_tools_copies_tvm_source(tmp_path, monkeypatch):
     assert calls
 
 
+def test_install_tools_from_same_root_keeps_binaries(tmp_path):
+    repo = tmp_path / "repo"
+    bin_dir = _tools_bundle(repo)
+
+    result = install.install_tools(repo, repo)
+
+    assert result["ok"] is True
+    assert result["installed"] == []
+    assert (bin_dir / "fast-decomp.exe").is_file()
+
+
 def test_install_tools_dry_run_uses_bundle_tvm_source(tmp_path, monkeypatch):
     bin_dir = _tools_bundle(tmp_path / "bundle")
     source = bin_dir.parent / "tvm-recover"
