@@ -8,10 +8,9 @@ the SHA-256 pinned in `src/xenoanalyzer/install.py`, copies `bin/` into `$XA_HOM
 replaces it.
 
 The default URL follows `main`; `TOOLS_BUNDLE_SHA256` pins the content. Do not overwrite
-a published bundle: publish a new file and update `TOOLS_BUNDLE_SHA256` in
-`src/xenoanalyzer/install.py`.
+a published bundle: publish a new file and update `TOOLS_BUNDLE_FILE` and
+`TOOLS_BUNDLE_SHA256` in `src/xenoanalyzer/install.py`.
 
-`xanalyzer-tools-win64.zip` is the frozen legacy path served on `main` to older clients.
-`scripts/package_tools.py` refuses this path unconditionally, even if the file is missing
-and even with `--force`; restore it with `git checkout -- vendor/xanalyzer-tools-win64.zip`.
-New bundles must use a new `--out` name.
+`scripts/package_tools.py` refuses the published `xenoanalyzer-tools-win64.zip` path
+unconditionally, even if the file is missing and even with `--force`; generate each new
+bundle under a new `--out` name.

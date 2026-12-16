@@ -47,10 +47,10 @@ def test_package_tools_refuses_published_bundle():
     )
 
     assert result.returncode == 2
-    assert "published legacy bundle" in result.stderr
+    assert "published bundle" in result.stderr
 
 
-def test_package_tools_refuses_missing_legacy_bundle(tmp_path):
+def test_package_tools_refuses_published_bundle_when_missing(tmp_path):
     script = tmp_path / "scripts" / "package_tools.py"
     script.parent.mkdir()
     script.write_text(
@@ -67,5 +67,5 @@ def test_package_tools_refuses_missing_legacy_bundle(tmp_path):
     )
 
     assert result.returncode == 2
-    assert "published legacy bundle" in result.stderr
-    assert not (tmp_path / "vendor" / "xanalyzer-tools-win64.zip").exists()
+    assert "published bundle" in result.stderr
+    assert not (tmp_path / "vendor" / "xenoanalyzer-tools-win64.zip").exists()

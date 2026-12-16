@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_OUT = ROOT / "vendor" / "xanalyzer-tools-win64.zip"
+DEFAULT_OUT = ROOT / "vendor" / "xenoanalyzer-tools-win64.zip"
 TVM_ROOT = ROOT / "3rdparty" / "tvm-recover"
 TVM_IGNORE = {".git", "__pycache__", ".venv", "artifacts", "scratch"}
 FILES = (
@@ -54,11 +54,8 @@ def main(argv: list[str] | None = None) -> int:
 
     out = args.out.resolve()
     if out == DEFAULT_OUT.resolve():
-        # Old clients download this path with a pinned sha256; never replace it.
-        parser.error(
-            f"{out} is the published legacy bundle; pass --out with a new file name "
-            "(restore it with: git checkout -- vendor/xanalyzer-tools-win64.zip)"
-        )
+        # Published bundles are SHA-pinned by `xa install tools`; never replace one.
+        parser.error(f"{out} is the published bundle; pass --out with a new file name")
 
     paths = [ROOT / name for name in FILES]
     missing = [name for name, path in zip(FILES, paths) if not path.is_file()]

@@ -98,11 +98,12 @@ def test_skills_check_reports_legacy(tmp_path):
     repo = _repo_with_skill(tmp_path)
     target = tmp_path / "installed"
     (target / "xenoanalyzer-old").mkdir(parents=True)
+    (target / "xanalyzer").mkdir(parents=True)
 
     result = install.install_skills(repo, target, check=True)
 
     assert result["ok"] is False
-    assert result["legacy"] == ["xenoanalyzer-old"]
+    assert result["legacy"] == ["xanalyzer", "xenoanalyzer-old"]
 
 
 def test_skills_dry_run_creates_nothing(tmp_path):

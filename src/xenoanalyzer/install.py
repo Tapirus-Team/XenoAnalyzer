@@ -22,7 +22,8 @@ from .util import read_json, sha256_file, write_json
 MCP_TIMEOUT_MS = 600_000
 SKILLS_DIR = "skills"
 SKILL_PREFIX = "xenoanalyzer"
-LEGACY_PREFIX = "xenoanalyzer-"
+# Pre-rename installs ("xanalyzer") and older split skills ("xenoanalyzer-*") are stale.
+LEGACY_PREFIXES = ("xanalyzer", "xenoanalyzer-")
 _NAME_RE = re.compile(r"(?m)^name:\s*(\S+)\s*$")
 TOOLS = (
     ("fast-decomp.exe", True),
@@ -485,7 +486,9 @@ def _legacy_dirs(target: Path) -> list[Path]:
     if not target.is_dir():
         return []
     return sorted(
-        child for child in target.iterdir() if child.is_dir() and child.name.startswith(LEGACY_PREFIX)
+        child
+        for child in target.iterdir()
+        if child.is_dir() and child.name.startswith(LEGACY_PREFIXES)
     )
 
 
