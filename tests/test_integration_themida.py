@@ -13,9 +13,9 @@ pytestmark = pytest.mark.skipif(not SAMPLE, reason="NOT_RUN (no XA_SAMPLE_THEMID
 
 
 def test_themida_unpack_and_vm_entries(tmp_path):
-    from xanalyzer import decompile, triage, unpack
-    from xanalyzer.toolchain import Settings, Toolchain
-    from xanalyzer.workspace import Workspace
+    from xenoanalyzer import decompile, triage, unpack
+    from xenoanalyzer.toolchain import Settings, Toolchain
+    from xenoanalyzer.workspace import Workspace
 
     tc = Toolchain(Settings.load())
     tc.probe()

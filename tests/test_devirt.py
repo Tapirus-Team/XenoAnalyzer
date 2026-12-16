@@ -5,11 +5,11 @@ import json
 import pytest
 from conftest import FakeToolchain, pe_gnu_marker
 
-from xanalyzer import devirt, triage
-from xanalyzer.errors import GateError
-from xanalyzer.tools import tvm
-from xanalyzer.util import ToolRun, sha256_file, write_json
-from xanalyzer.workspace import Workspace
+from xenoanalyzer import devirt, triage
+from xenoanalyzer.errors import GateError
+from xenoanalyzer.tools import tvm
+from xenoanalyzer.util import ToolRun, sha256_file, write_json
+from xenoanalyzer.workspace import Workspace
 
 
 def test_verdict_parses_write_devirt_output():
@@ -185,8 +185,8 @@ def test_run_marks_empty_listing_not_usable(tmp_path, monkeypatch):
 
 
 def test_bridge_failure_becomes_stage_failure(tmp_path, monkeypatch):
-    from xanalyzer.errors import ToolError
-    from xanalyzer import triage as triage_mod
+    from xenoanalyzer.errors import ToolError
+    from xenoanalyzer import triage as triage_mod
 
     ws = Workspace.create(pe_gnu_marker(), tmp_path / "ws")
     triage_mod.run(ws)

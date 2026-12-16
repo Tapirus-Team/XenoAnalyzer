@@ -28,12 +28,12 @@ def run(argv: list[object]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Set up XAnalyzer's .venv and native tools.")
+    parser = argparse.ArgumentParser(description="Set up XenoAnalyzer's .venv and native tools.")
     parser.add_argument("--skip-tools", action="store_true", help="skip native tool builds")
     parser.add_argument("--strict", action="store_true", help="fail when an optional tool is unavailable")
     args = parser.parse_args(argv)
     if os.name != "nt":
-        parser.error("XAnalyzer build scripts currently support Windows x64 only; macOS/Linux are not supported yet")
+        parser.error("XenoAnalyzer build scripts currently support Windows x64 only; macOS/Linux are not supported yet")
     if shutil.which("uv") is None:
         print("error: uv not found on PATH; install uv first", file=sys.stderr)
         return 1

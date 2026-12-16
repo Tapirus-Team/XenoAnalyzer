@@ -1,4 +1,4 @@
-//! xa-emu: controlled x86-64 emulation for XAnalyzer.
+//! xa-emu: controlled x86-64 emulation for XenoAnalyzer.
 //!
 //! Two modes:
 //!   * `--image PE` maps a PE with vmp-unpack's Windows setup (synthetic export

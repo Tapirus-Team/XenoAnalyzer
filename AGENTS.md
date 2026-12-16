@@ -1,4 +1,4 @@
-# AGENTS.md — XAnalyzer
+# AGENTS.md — XenoAnalyzer
 
 给在本仓库工作的 agent 的构建/测试/边界说明。
 

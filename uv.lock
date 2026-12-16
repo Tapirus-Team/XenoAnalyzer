@@ -845,7 +845,7 @@ wheels = [
 ]
 
 [[package]]
-name = "xanalyzer-toolflow"
+name = "xenoanalyzer"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

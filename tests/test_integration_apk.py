@@ -13,7 +13,7 @@ pytestmark = pytest.mark.skipif(not SAMPLE, reason="NOT_RUN (no XA_SAMPLE_APK)")
 
 
 def _toolchain():
-    from xanalyzer.toolchain import Settings, Toolchain
+    from xenoanalyzer.toolchain import Settings, Toolchain
 
     toolchain = Toolchain(Settings.load())
     toolchain.probe()
@@ -23,8 +23,8 @@ def _toolchain():
 
 
 def test_apk_recon_extract_decompile_findrefs(tmp_path):
-    from xanalyzer import apk, triage
-    from xanalyzer.workspace import Workspace
+    from xenoanalyzer import apk, triage
+    from xenoanalyzer.workspace import Workspace
 
     toolchain = _toolchain()
     ws = Workspace.create(SAMPLE, tmp_path / "ws")
@@ -42,7 +42,7 @@ def test_apk_recon_extract_decompile_findrefs(tmp_path):
     assert extracted["counts"]["dex"] > 0
 
     # scan the extracted DEX, never the APK container
-    from xanalyzer.tools import yara_tool
+    from xenoanalyzer.tools import yara_tool
 
     dex_rule = 'rule XA_Dex_Guard { strings: $m = { 64 65 78 0a } condition: uint32(0) == 0x0A786564 and $m }'
     compiled = yara_tool.compile_text(dex_rule)

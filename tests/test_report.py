@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import json
 
-from xanalyzer import report
+from xenoanalyzer import report
 from conftest import pe_gnu_marker
-from xanalyzer.workspace import Workspace
+from xenoanalyzer.workspace import Workspace
 
 
 def _ws(tmp_path, sample):
@@ -37,7 +37,7 @@ def test_report_cites_evidence_and_marks_untried_stages(tmp_path):
 
     assert built["ok"] is True, built["problems"]
     text = ws.artifact_path(report.REPORT_REL).read_text(encoding="utf-8")
-    assert "# XAnalyzer report: pe-gnu-marker.exe" in text
+    assert "# XenoAnalyzer report: pe-gnu-marker.exe" in text
     assert "| E-001 | unpack:vmp | `artifacts/note.json` |" in text
     assert "- vmp-unpack: ok (verification: pass)" in text
     assert ws.manifest["sample"]["sha256"][:16] in text
@@ -181,7 +181,7 @@ def test_report_documents_how_the_pipeline_works(tmp_path):
     text = ws.artifact_path(report.REPORT_REL).read_text(encoding="utf-8")
     assert text.index("## 10. How this analysis is produced") > text.index("## 1. Protection diagnosis")
     section = text.split("## 10. How this analysis is produced")[1]
-    for anchor in ("manifest.json", "verification.result", "GateError", "src/xanalyzer/tools/", "verify_evidence"):
+    for anchor in ("manifest.json", "verification.result", "GateError", "src/xenoanalyzer/tools/", "verify_evidence"):
         assert anchor in section
     assert "not a pass" in section
 

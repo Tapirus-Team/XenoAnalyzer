@@ -1,4 +1,4 @@
-# XAnalyzer 侦察与路由
+# XenoAnalyzer 侦察与路由
 
 ## 概述
 
@@ -60,7 +60,7 @@ MCP 等价：`xa_init` → `xa_triage` → `xa_route` → `xa_strings`。
 | other api-like names | 未被上述桶认领的 API 形名字（`^[A-Z][A-Za-z0-9]{9,}$` 且含驼峰与小写段） | 兜底桶：不在白名单的 API 也不会被丢掉 |
 
 - 字符串块是**补充**：它包含样本自己的字面量（协议字段、路径、端点、工具名单），其中 `other api-like names` 收留导入表之外的 API 形名字；字符串只证明字面量存在，可能是动态解析用的名字，**不证明被链接或调用**。
-- 桶名是字符串的分类读数，不是运行验证；以 `xa report` 的实际输出为准（实现见 `src/xanalyzer/report.py` 的 `SURFACE_BUCKETS`，本表可能滞后）。
+- 桶名是字符串的分类读数，不是运行验证；以 `xa report` 的实际输出为准（实现见 `src/xenoanalyzer/report.py` 的 `SURFACE_BUCKETS`，本表可能滞后）。
 - 写结论时逐条引用：导入表的 `模块!函数`（声明依赖，不证明调用），或字符串块里的具体串；没有运行证据的行为写 `likely` 或 NOT_RUN。
 - 全量：`uv run xa strings --ws <ws> --min-len 4 --limit 100000 --json`。
 

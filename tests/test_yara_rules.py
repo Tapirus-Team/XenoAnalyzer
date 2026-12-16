@@ -8,11 +8,11 @@ import zipfile
 import pytest
 from conftest import pe_gnu_marker, thunks_exe
 
-from xanalyzer import apk, strings, triage, yara_rules
-from xanalyzer.errors import XaError
-from xanalyzer.stages import STAGE_YARA_COMPILE, STAGE_YARA_SUGGEST, STAGE_YARA_VALIDATE
-from xanalyzer.tools import yara_tool
-from xanalyzer.workspace import Workspace
+from xenoanalyzer import apk, strings, triage, yara_rules
+from xenoanalyzer.errors import XaError
+from xenoanalyzer.stages import STAGE_YARA_COMPILE, STAGE_YARA_SUGGEST, STAGE_YARA_VALIDATE
+from xenoanalyzer.tools import yara_tool
+from xenoanalyzer.workspace import Workspace
 
 THUNKS = thunks_exe()
 
@@ -277,7 +277,7 @@ def test_code_segments_split_on_branch():
 
 
 def test_opcode_candidates_skip_reason_without_fast_decomp(ws, monkeypatch):
-    from xanalyzer.toolchain import Settings, Toolchain
+    from xenoanalyzer.toolchain import Settings, Toolchain
 
     class Broken:
         settings = Settings.load()
@@ -289,7 +289,7 @@ def test_opcode_candidates_skip_reason_without_fast_decomp(ws, monkeypatch):
         def path(self, name):
             raise AssertionError("must not be called")
 
-    from xanalyzer import decompile
+    from xenoanalyzer import decompile
 
     def boom(*args, **kwargs):
         raise XaError("no tool", code="tool.missing")

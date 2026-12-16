@@ -165,7 +165,7 @@ def run(
         {
             "id": STAGE_STRINGS,
             "status": "ok" if found else "partial",
-            "tool": "xanalyzer.strings",
+            "tool": "xenoanalyzer.strings",
             "tool_version": __version__,
             "duration_ms": int((time.monotonic() - started) * 1000),
             "argv": ["strings", str(sample), "--min-len", str(min_len), "--limit", str(limit)],

@@ -11,11 +11,11 @@ import json
 import pytest
 from conftest import pe_gnu_marker
 
-from xanalyzer import emulate, triage
-from xanalyzer.errors import XaError
-from xanalyzer.toolchain import Settings, Toolchain
-from xanalyzer.util import sha256_file
-from xanalyzer.workspace import Workspace
+from xenoanalyzer import emulate, triage
+from xenoanalyzer.errors import XaError
+from xenoanalyzer.toolchain import Settings, Toolchain
+from xenoanalyzer.util import sha256_file
+from xenoanalyzer.workspace import Workspace
 
 FIXTURES = pe_gnu_marker().parent
 
@@ -163,7 +163,7 @@ def test_diff_with_an_early_stop_is_inconclusive(ws, toolchain):
 
 
 def test_cli_emu_exit_codes(ws):
-    from xanalyzer.cli import main
+    from xenoanalyzer.cli import main
 
     base = ["emu", "run", "--ws", str(ws.root), "--mode", "code", "--base", "0x1000"]
     assert main(base + ["--code", str(FIXTURES / "mov_rax_42.bin")]) == 0

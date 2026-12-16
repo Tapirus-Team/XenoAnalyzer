@@ -1,10 +1,10 @@
-# XAnalyzer 配置示例。所有键都可被同名环境变量覆盖（见 docs/TOOLS.md）。
-# 优先级：环境变量 > config/xanalyzer.toml > 自动发现 > 内置默认。
+# XenoAnalyzer 配置示例。所有键都可被同名环境变量覆盖（见 docs/TOOLS.md）。
+# 优先级：环境变量 > config/xenoanalyzer.toml > 自动发现 > 内置默认。
 
 # XA_HOME
-repo = "D:/OpenSources/XAnalyzer"
+repo = "D:/OpenSources/XenoAnalyzer"
 # XA_WORKSPACES
-workspaces = "D:/OpenSources/XAnalyzer/workspaces"
+workspaces = "D:/OpenSources/XenoAnalyzer/workspaces"
 
 # XA_FASTDECOMP / XA_RUST_ASC / XA_VMP_UNPACK / XA_UNTHEMIDATOR / XA_EMU
 # 留空表示自动发现：bin/ 优先，其次 3rdparty 的构建产物。
@@ -15,8 +15,8 @@ workspaces = "D:/OpenSources/XAnalyzer/workspaces"
 # xa_emu = ""
 
 # XA_TVM_ROOT / XA_TVM_PYTHON / TVM_MSVC_BIN
-# tvm_root = "D:/OpenSources/XAnalyzer/3rdparty/tvm-recover"
-# tvm_python = "D:/OpenSources/XAnalyzer/.venvs/tvm/Scripts/python.exe"
+# tvm_root = "D:/OpenSources/XenoAnalyzer/3rdparty/tvm-recover"
+# tvm_python = "D:/OpenSources/XenoAnalyzer/.venvs/tvm/Scripts/python.exe"
 # tvm_msvc_bin = ""
 
 # XA_TIMEOUT_SEC

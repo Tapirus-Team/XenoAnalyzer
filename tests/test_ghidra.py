@@ -9,11 +9,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from xanalyzer import decompile
-from xanalyzer.config import Settings
-from xanalyzer.errors import GateError, ToolError, XaError
-from xanalyzer.tools import ghidra
-from xanalyzer.util import ToolRun, read_json
+from xenoanalyzer import decompile
+from xenoanalyzer.config import Settings
+from xenoanalyzer.errors import GateError, ToolError, XaError
+from xenoanalyzer.tools import ghidra
+from xenoanalyzer.util import ToolRun, read_json
 
 INVENTORY = {
     "backend": "ghidra",
@@ -104,7 +104,7 @@ def test_require_uses_bundled_script(tmp_path, monkeypatch):
     launcher.parent.mkdir(parents=True)
     launcher.write_text("", encoding="utf-8")
     prefix = tmp_path / "prefix"
-    bundled = prefix / "share" / "xanalyzer" / ghidra.SCRIPT_REL
+    bundled = prefix / "share" / "xenoanalyzer" / ghidra.SCRIPT_REL
     bundled.parent.mkdir(parents=True)
     bundled.write_text("class XaDecompileParallel {}\n", encoding="utf-8")
     monkeypatch.setattr(ghidra.sysconfig, "get_path", lambda name: str(prefix))

@@ -12,12 +12,12 @@ import zipfile
 import pytest
 from conftest import FakeToolchain, pe_gnu_marker
 
-from xanalyzer import apk, triage
-from xanalyzer.errors import GateError, XaError
-from xanalyzer.stages import STAGE_APK_DECOMPILE, STAGE_APK_EXTRACT, STAGE_APK_RECON
-from xanalyzer.tools import rustasc
-from xanalyzer.util import ToolRun
-from xanalyzer.workspace import Workspace
+from xenoanalyzer import apk, triage
+from xenoanalyzer.errors import GateError, XaError
+from xenoanalyzer.stages import STAGE_APK_DECOMPILE, STAGE_APK_EXTRACT, STAGE_APK_RECON
+from xenoanalyzer.tools import rustasc
+from xenoanalyzer.util import ToolRun
+from xenoanalyzer.workspace import Workspace
 
 MANIFEST_XML = """<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"

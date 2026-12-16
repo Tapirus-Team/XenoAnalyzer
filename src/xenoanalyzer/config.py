@@ -1,4 +1,4 @@
-"""Settings: env > config/xanalyzer.toml > auto-discovery > built-in defaults."""
+"""Settings: env > config/xenoanalyzer.toml > auto-discovery > built-in defaults."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ DEFAULT_DEVIRT_VERIFY_TIMEOUT = 1800
 
 
 def _repo_root() -> Path:
-    # <repo>/src/xanalyzer/config.py
+    # <repo>/src/xenoanalyzer/config.py
     return Path(__file__).resolve().parents[2]
 
 
@@ -44,10 +44,10 @@ class Settings:
         # A wheel install has no pyproject.toml beside the package; keep user
         # workspaces and tool defaults out of the ephemeral site-packages tree.
         installed = not (root / "pyproject.toml").is_file()
-        default_base = Path.home() / ".xanalyzer" if installed else root
+        default_base = Path.home() / ".xenoanalyzer" if installed else root
         home = _path(os.environ.get("XA_HOME"))
         base = home or default_base
-        toml = _read_toml(base / "config" / "xanalyzer.toml")
+        toml = _read_toml(base / "config" / "xenoanalyzer.toml")
         repo = _path(os.environ.get("XA_HOME") or toml.get("repo")) or base
         repo = repo.resolve()
         if installed and home is None:

@@ -141,7 +141,7 @@ def _analysis_chain(st: dict, *, native: bool, note: str | None):
 def _action(stage: str, reason: str, *, required: bool = True) -> dict:
     return {
         "stage": stage,
-        "tool": TOOLS.get(stage, "xanalyzer"),
+        "tool": TOOLS.get(stage, "xenoanalyzer"),
         "reason": reason,
         "required": required,
     }

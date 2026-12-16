@@ -283,14 +283,14 @@ STEPS = (
 def main(argv: list[str] | None = None) -> int:
     global REBUILD
 
-    parser = argparse.ArgumentParser(description="Build XAnalyzer's bundled native tools.")
+    parser = argparse.ArgumentParser(description="Build XenoAnalyzer's bundled native tools.")
     parser.add_argument("--strict", action="store_true", help="fail when an optional tool is unavailable")
     parser.add_argument("--check", action="store_true", help="only inspect bin/")
     parser.add_argument("--rebuild", action="store_true", help="rebuild unthemidator even if it exists")
     parser.add_argument("--only", action="append", default=[], help="comma-separated step names")
     args = parser.parse_args(argv)
     if os.name != "nt":
-        parser.error("XAnalyzer build scripts currently support Windows x64 only; macOS/Linux are not supported yet")
+        parser.error("XenoAnalyzer build scripts currently support Windows x64 only; macOS/Linux are not supported yet")
     REBUILD = args.rebuild
 
     BIN.mkdir(parents=True, exist_ok=True)

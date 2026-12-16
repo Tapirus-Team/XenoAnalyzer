@@ -10,13 +10,13 @@ from pathlib import Path
 
 import pytest
 
-from xanalyzer import install
-from xanalyzer.errors import XaError
+from xenoanalyzer import install
+from xenoanalyzer.errors import XaError
 
 
-def _repo_with_skill(tmp_path: Path, declared: str = "xanalyzer") -> Path:
+def _repo_with_skill(tmp_path: Path, declared: str = "xenoanalyzer") -> Path:
     repo = tmp_path / "repo"
-    skill = repo / "skills" / "xanalyzer"
+    skill = repo / "skills" / "xenoanalyzer"
     skill.mkdir(parents=True)
     (skill / "SKILL.md").write_text(
         f"---\nname: {declared}\ndescription: test skill\n---\n",
@@ -36,10 +36,10 @@ def test_mcp_merge_preserves_other_servers(tmp_path):
 
     data = json.loads(path.read_text(encoding="utf-8"))
     assert data["mcpServers"]["other"] == {"command": "other"}
-    assert data["mcpServers"]["xanalyzer"] == {
+    assert data["mcpServers"]["xenoanalyzer"] == {
         "type": "stdio",
         "command": str(python),
-        "args": ["-m", "xanalyzer.mcp_server"],
+        "args": ["-m", "xenoanalyzer.mcp_server"],
         "env": {"XA_HOME": str(repo)},
         "timeout": install.MCP_TIMEOUT_MS,
     }
@@ -57,7 +57,7 @@ def test_mcp_dry_run_does_not_write(tmp_path):
     )
 
     assert result["dry_run"] is True
-    assert result["entry"]["args"] == ["-m", "xanalyzer.mcp_server"]
+    assert result["entry"]["args"] == ["-m", "xenoanalyzer.mcp_server"]
     assert not path.exists()
 
 
@@ -87,7 +87,7 @@ def test_skills_install_and_force(tmp_path):
     result = install.install_skills(repo, target)
 
     assert result["ok"] is True
-    assert (target / "xanalyzer" / "SKILL.md").is_file()
+    assert (target / "xenoanalyzer" / "SKILL.md").is_file()
     assert result["installed"][0]["action"] == "installed"
     with pytest.raises(XaError):
         install.install_skills(repo, target)
@@ -97,12 +97,12 @@ def test_skills_install_and_force(tmp_path):
 def test_skills_check_reports_legacy(tmp_path):
     repo = _repo_with_skill(tmp_path)
     target = tmp_path / "installed"
-    (target / "xanalyzer-old").mkdir(parents=True)
+    (target / "xenoanalyzer-old").mkdir(parents=True)
 
     result = install.install_skills(repo, target, check=True)
 
     assert result["ok"] is False
-    assert result["legacy"] == ["xanalyzer-old"]
+    assert result["legacy"] == ["xenoanalyzer-old"]
 
 
 def test_skills_dry_run_creates_nothing(tmp_path):
@@ -153,10 +153,10 @@ def test_tools_bundle_matches_pinned_sha256():
     assert "tvm-recover/engine/core/devirt.py" in names
 
 
-def test_tools_bundle_url_is_commit_pinned():
-    assert len(install.TOOLS_BUNDLE_COMMIT) == 40
-    assert install.TOOLS_BUNDLE_COMMIT in install.TOOLS_BUNDLE_URL
-    assert "/main/" not in install.TOOLS_BUNDLE_URL
+def test_tools_bundle_url_is_content_pinned():
+    assert install.TOOLS_BUNDLE_URL.startswith("https://")
+    assert install.TOOLS_BUNDLE_URL.endswith(f"/vendor/{install.TOOLS_BUNDLE_FILE}")
+    assert len(install.TOOLS_BUNDLE_SHA256) == 64
 
 
 def test_install_tools_downloads_bundle(tmp_path):
@@ -218,7 +218,7 @@ def test_install_tools_copies_tvm_source(tmp_path, monkeypatch):
 
 
 def test_install_ghidra_check_and_download(tmp_path, monkeypatch):
-    from xanalyzer.tools import ghidra
+    from xenoanalyzer.tools import ghidra
 
     launcher = ghidra.launcher(tmp_path / "tools" / "ghidra")
     launcher.parent.mkdir(parents=True)
@@ -333,8 +333,8 @@ def test_install_tools_check_reports_missing(tmp_path):
 
 
 def test_toolchain_uses_custom_vmp_catalog(tmp_path, monkeypatch):
-    from xanalyzer.config import Settings
-    from xanalyzer.toolchain import Toolchain
+    from xenoanalyzer.config import Settings
+    from xenoanalyzer.toolchain import Toolchain
 
     custom = tmp_path / "custom"
     catalog = custom / "vmp-unpack" / "catalog"
@@ -351,8 +351,8 @@ def test_toolchain_uses_custom_vmp_catalog(tmp_path, monkeypatch):
 
 
 def test_toolchain_uses_bundled_vmp_catalog(tmp_path, monkeypatch):
-    from xanalyzer.config import Settings
-    from xanalyzer.toolchain import Toolchain
+    from xenoanalyzer.config import Settings
+    from xenoanalyzer.toolchain import Toolchain
 
     bin_dir = tmp_path / "bin"
     catalog = bin_dir / "vmp-unpack" / "catalog"
@@ -382,10 +382,10 @@ def test_skills_use_bundled_data_when_repo_has_none(tmp_path, monkeypatch):
     repo = tmp_path / "repo"
     repo.mkdir()
     prefix = tmp_path / "prefix"
-    bundled = prefix / "share" / "xanalyzer" / "skills" / "xanalyzer"
+    bundled = prefix / "share" / "xenoanalyzer" / "skills" / "xenoanalyzer"
     bundled.mkdir(parents=True)
     (bundled / "SKILL.md").write_text(
-        "---\nname: xanalyzer\ndescription: test skill\n---\n",
+        "---\nname: xenoanalyzer\ndescription: test skill\n---\n",
         encoding="utf-8",
     )
     monkeypatch.setattr(install.sysconfig, "get_path", lambda name: str(prefix))
@@ -394,11 +394,11 @@ def test_skills_use_bundled_data_when_repo_has_none(tmp_path, monkeypatch):
     result = install.install_skills(repo, target)
 
     assert result["ok"] is True
-    assert (target / "xanalyzer" / "SKILL.md").is_file()
+    assert (target / "xenoanalyzer" / "SKILL.md").is_file()
 
 
 def test_cli_install_mcp_dry_run(tmp_path, capsys):
-    from xanalyzer.cli import main
+    from xenoanalyzer.cli import main
 
     path = tmp_path / "mcp.json"
     code = main(["install", "mcp", "--path", str(path), "--dry-run", "--json"])
@@ -406,12 +406,12 @@ def test_cli_install_mcp_dry_run(tmp_path, capsys):
     assert code == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["dry_run"] is True
-    assert payload["entry"]["args"] == ["-m", "xanalyzer.mcp_server"]
+    assert payload["entry"]["args"] == ["-m", "xenoanalyzer.mcp_server"]
     assert not path.exists()
 
 
 def test_cli_install_mcp_python_override(tmp_path, capsys):
-    from xanalyzer.cli import main
+    from xenoanalyzer.cli import main
 
     python = tmp_path / "python.exe"
     path = tmp_path / "mcp.json"

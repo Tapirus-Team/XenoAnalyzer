@@ -327,7 +327,7 @@
 
 必须列：未跑的 stage、截断的 listing、未解析的调用、空 baseline、未执行的动态验证、版本不确定性。
 
-沙箱、PCAP、内存镜像、IDA/Ghidra/Binja 结果等没有 XAnalyzer stage 产物时，放 S-x 附录并标 out-of-band；不要设为必填，也不要写成 stage pass。
+沙箱、PCAP、内存镜像、IDA/Ghidra/Binja 结果等没有 XenoAnalyzer stage 产物时，放 S-x 附录并标 out-of-band；不要设为必填，也不要写成 stage pass。
 
 ## 13. 建议与下一步
 
@@ -435,4 +435,4 @@ uv run xa fd decompile --ws <ws> --param function=<addr> --json
 - awesome-reverse-engineering：按分析面分类（triage、native、dynamic、deobfuscation、game RE、diffing）：<https://github.com/morluto/awesome-reverse-engineering>
 - awesome-game-security：游戏/反作弊分析面与保护分类：<https://github.com/gmh5225/awesome-game-security>
 
-只参考结构和字段，不复制上游文本；报告以 XAnalyzer 的 E-xxx、stage gate 与证据口径为准。
+只参考结构和字段，不复制上游文本；报告以 XenoAnalyzer 的 E-xxx、stage gate 与证据口径为准。

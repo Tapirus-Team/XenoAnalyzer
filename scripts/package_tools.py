@@ -42,7 +42,7 @@ def tvm_files() -> list[tuple[Path, str]]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Package XAnalyzer's native tools.")
+    parser = argparse.ArgumentParser(description="Package XenoAnalyzer's native tools.")
     parser.add_argument(
         "--out",
         type=Path,

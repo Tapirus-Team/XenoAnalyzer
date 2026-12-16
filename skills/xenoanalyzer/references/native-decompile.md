@@ -68,8 +68,8 @@ uv run xa fd open      --ws <ws> --jobs 4 --json           # 并行反编译线�
 - 后端只回答 `info/functions/decompile`：`disasm/xrefs/strings/annotate` 等需要常驻会话的 op 会返回 `ghidra.op`，不要硬试。
 - `info.workers` 是实际参与反编译的池线程数，`info.elapsed_ms` 只统计并行反编译阶段（不含导入与分析），做线程对比时看这两个字段。
 - Ghidra 版本从 `Ghidra/application.properties` 的 `application.version` 读取。
-- 安装发现顺序：`XA_GHIDRA` → `GHIDRA_HOME` → `GHIDRA_INSTALL_DIR` → `config/xanalyzer.toml` 的 `ghidra=` → 本包 `tools/ghidra/`。环境变量存在就直接用系统安装，不下载。
-- 以上都没有时，第一次 PE32 反编译会自动下载固定版本到 `tools/ghidra/`（版本与 sha256 写死在 `src/xanalyzer/tools/ghidra.py`，校验后解包）；离线失败报 `native.ghidra_missing`，不会静默跳过。
+- 安装发现顺序：`XA_GHIDRA` → `GHIDRA_HOME` → `GHIDRA_INSTALL_DIR` → `config/xenoanalyzer.toml` 的 `ghidra=` → 本包 `tools/ghidra/`。环境变量存在就直接用系统安装，不下载。
+- 以上都没有时，第一次 PE32 反编译会自动下载固定版本到 `tools/ghidra/`（版本与 sha256 写死在 `src/xenoanalyzer/tools/ghidra.py`，校验后解包）；离线失败报 `native.ghidra_missing`，不会静默跳过。
 - Ghidra 需要 JDK 21+：优先 `JAVA_HOME`/PATH 里的 JDK；都没有时同样自动下载 Temurin 21 到 `tools/jdk/` 并注入 `JAVA_HOME`。只有离线或非 Windows 才报 `native.ghidra_java`（NOT_RUN）。`xa doctor` 的 ghidra detail 会提示“首次运行会下载”。
 - 脚本编译缓存按 JDK 大版本分目录，跨 JDK 不会复用旧 class（否则 `UnsupportedClassVersionError`）。
 - `xa doctor --json` 的 `tools` 里有 `ghidra` 条目：`path`、`version`、`detail`（`package-local tools/ghidra` 或 `from XA_GHIDRA/GHIDRA_HOME`）。
@@ -89,7 +89,7 @@ uv run xa fd open      --ws <ws> --jobs 4 --json           # 并行反编译线�
 - 大程序冷启动可能 20s+；MCP 侧超时不低于 600s。
 - `annotate` 需要 JSONL 记录文件（`--records`）；`--param record=` 只适合单条。
 - 会话 token 是项目变更计数，`changes_since` 用它做增量读取。
-- 解释“哪个函数在干活”时先看 `reports/report.md` §0：`imports by module` 给出镜像声明依赖的 API（`KERNEL32.dll` 的 `OpenProcess`、`WINHTTP.dll` 的 `WinHttpSendRequest`），`string surface` 补充字符串里出现的名字、路径与端点。导入表只证明声明依赖、字符串只证明字面量存在，都不证明被调用；读法见 `skill://xanalyzer/references/triage.md` 的「读 §0 的能力面（导入表为主，字符串补充）」。
+- 解释“哪个函数在干活”时先看 `reports/report.md` §0：`imports by module` 给出镜像声明依赖的 API（`KERNEL32.dll` 的 `OpenProcess`、`WINHTTP.dll` 的 `WinHttpSendRequest`），`string surface` 补充字符串里出现的名字、路径与端点。导入表只证明声明依赖、字符串只证明字面量存在，都不证明被调用；读法见 `skill://xenoanalyzer/references/triage.md` 的「读 §0 的能力面（导入表为主，字符串补充）」。
 
 ## 交付物
 

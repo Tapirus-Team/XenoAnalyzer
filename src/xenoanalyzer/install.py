@@ -21,8 +21,8 @@ from .util import read_json, sha256_file, write_json
 
 MCP_TIMEOUT_MS = 600_000
 SKILLS_DIR = "skills"
-SKILL_PREFIX = "xanalyzer"
-LEGACY_PREFIX = "xanalyzer-"
+SKILL_PREFIX = "xenoanalyzer"
+LEGACY_PREFIX = "xenoanalyzer-"
 _NAME_RE = re.compile(r"(?m)^name:\s*(\S+)\s*$")
 TOOLS = (
     ("fast-decomp.exe", True),
@@ -32,11 +32,11 @@ TOOLS = (
     ("unthemidator.exe", False),
 )
 TOOL_DATA = ("catalog.json", "catalog_32.json", "modules", "vmp-unpack")
-TOOLS_BUNDLE_FILE = "xanalyzer-tools-win64-2.zip"
-TOOLS_BUNDLE_COMMIT = "e16ef4f97cd4c4a7943cf49ccf3c29c29405bd47"
+TOOLS_BUNDLE_FILE = "xenoanalyzer-tools-win64.zip"
+# The bundle was renamed, so the URL follows main; TOOLS_BUNDLE_SHA256 pins the content.
 TOOLS_BUNDLE_URL = (
-    "https://raw.githubusercontent.com/Tapirus-Team/XAnalyzer/"
-    f"{TOOLS_BUNDLE_COMMIT}/vendor/{TOOLS_BUNDLE_FILE}"
+    "https://raw.githubusercontent.com/Tapirus-Team/XenoAnalyzer/"
+    f"main/vendor/{TOOLS_BUNDLE_FILE}"
 )
 TOOLS_BUNDLE_SHA256 = "e178e41b0607c3881d40eb4a6fc1ea5434a0be5b91baf8347658d2f673f6fffe"
 TVM_PYTHON = "3.13"
@@ -61,7 +61,7 @@ def mcp_entry(*, python: Path, repo: Path) -> dict[str, Any]:
     return {
         "type": "stdio",
         "command": str(python),
-        "args": ["-m", "xanalyzer.mcp_server"],
+        "args": ["-m", "xenoanalyzer.mcp_server"],
         "env": {"XA_HOME": str(repo)},
         "timeout": MCP_TIMEOUT_MS,
     }
@@ -74,7 +74,7 @@ def install_mcp(
     repo: Path,
     dry_run: bool = False,
 ) -> dict[str, Any]:
-    """Merge the xanalyzer entry into mcp.json, preserving other servers."""
+    """Merge the xenoanalyzer entry into mcp.json, preserving other servers."""
     path = Path(path).expanduser()
     document: dict[str, Any] = {}
     if path.exists():
@@ -90,9 +90,9 @@ def install_mcp(
     if not isinstance(servers, dict):
         raise XaError(f"{path}: mcpServers must be an object", code="install.mcp")
 
-    others = sorted(name for name in servers if name != "xanalyzer")
+    others = sorted(name for name in servers if name != "xenoanalyzer")
     entry = mcp_entry(python=python, repo=repo)
-    servers["xanalyzer"] = entry
+    servers["xenoanalyzer"] = entry
     warning = (
         "interpreter is inside uv's ephemeral cache; install with "
         "`uv tool install` or pass --python"
@@ -453,8 +453,8 @@ def _skills_root(repo: Path) -> Path:
     local = Path(repo) / SKILLS_DIR
     if local.is_dir():
         return local
-    # The wheel installs skills under <prefix>/share/xanalyzer; a source checkout wins.
-    bundled = Path(sysconfig.get_path("data")) / "share" / "xanalyzer" / SKILLS_DIR
+    # The wheel installs skills under <prefix>/share/xenoanalyzer; a source checkout wins.
+    bundled = Path(sysconfig.get_path("data")) / "share" / "xenoanalyzer" / SKILLS_DIR
     if bundled.is_dir():
         return bundled
     raise XaError(
@@ -532,7 +532,7 @@ def install_skills(
     force: bool = False,
     dry_run: bool = False,
 ) -> dict[str, Any]:
-    """Copy skills/xanalyzer* into target and remove legacy top-level skills."""
+    """Copy skills/xenoanalyzer* into target and remove legacy top-level skills."""
     repo = Path(repo).expanduser()
     target = Path(target).expanduser()
     if check:

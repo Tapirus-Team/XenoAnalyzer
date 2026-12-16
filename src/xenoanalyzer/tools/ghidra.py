@@ -62,7 +62,7 @@ def script_path(repo: Path) -> Path:
     local = Path(repo) / SCRIPT_REL
     if local.is_file():
         return local
-    bundled = Path(sysconfig.get_path("data")) / "share" / "xanalyzer" / SCRIPT_REL
+    bundled = Path(sysconfig.get_path("data")) / "share" / "xenoanalyzer" / SCRIPT_REL
     return bundled
 
 

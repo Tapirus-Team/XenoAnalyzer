@@ -300,7 +300,7 @@ def doctor(settings: Settings | None = None, strict: bool = False) -> tuple[int,
 
 def format_report(report: dict) -> str:
     lines = [
-        f"xanalyzer {report['version']}  python {report['python']}",
+        f"xenoanalyzer {report['version']}  python {report['python']}",
         f"repo: {report['repo']}",
         "",
         f"{'tool':<16} {'status':<8} {'req':<4} {'version':<34} path",

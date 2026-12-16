@@ -14,7 +14,7 @@ from .toolchain import Settings, doctor, format_report
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="xa", description="XAnalyzer reverse-engineering toolflow")
+    parser = argparse.ArgumentParser(prog="xa", description="XenoAnalyzer reverse-engineering toolflow")
     parser.add_argument("--version", action="version", version=f"xa {__version__}")
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -181,14 +181,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     install_sub = p_install.add_subparsers(dest="install_target", required=True)
 
-    p_install_mcp = install_sub.add_parser("mcp", help="merge the xanalyzer MCP entry")
+    p_install_mcp = install_sub.add_parser("mcp", help="merge the xenoanalyzer MCP entry")
     _json_flag(p_install_mcp)
     p_install_mcp.add_argument("--path", help="mcp.json (default: ~/.omp/agent/mcp.json)")
     p_install_mcp.add_argument("--python", help="interpreter for the MCP command (default: current)")
     p_install_mcp.add_argument("--dry-run", action="store_true", help="print the merged JSON without writing")
     p_install_mcp.set_defaults(func=cmd_install)
 
-    p_install_skills = install_sub.add_parser("skills", help="install the xanalyzer skill")
+    p_install_skills = install_sub.add_parser("skills", help="install the xenoanalyzer skill")
     _json_flag(p_install_skills)
     p_install_skills.add_argument("--path", help="skills directory (default: ~/.omp/agent/skills)")
     p_install_skills.add_argument("--check", action="store_true", help="report installed/legacy skills without writing")
@@ -271,7 +271,7 @@ def cmd_install(args: argparse.Namespace) -> int:
         )
         lines = [
             f"mcp    : {result['path']}",
-            f"entry  : {result['entry']['command']} -m xanalyzer.mcp_server",
+            f"entry  : {result['entry']['command']} -m xenoanalyzer.mcp_server",
             f"backup : {result['backup'] or 'none'}",
             f"others : {', '.join(result['other_servers']) or 'none'}",
         ]

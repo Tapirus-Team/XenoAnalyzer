@@ -11,9 +11,9 @@ import os
 import pytest
 from conftest import pe_gnu_marker
 
-from xanalyzer import __version__  # noqa: F401  (import proves the package loads)
-from xanalyzer.toolchain import Settings, Toolchain
-from xanalyzer.tools import tvm
+from xenoanalyzer import __version__  # noqa: F401  (import proves the package loads)
+from xenoanalyzer.toolchain import Settings, Toolchain
+from xenoanalyzer.tools import tvm
 
 SAMPLE = os.environ.get("XA_SAMPLE_TVM")
 
@@ -50,8 +50,8 @@ def test_bridge_info_reports_sections():
 
 @pytest.mark.skipif(not SAMPLE, reason="NOT_RUN (no XA_SAMPLE_TVM)")
 def test_scan_finds_tvm0_and_roots(tmp_path):
-    from xanalyzer import devirt, triage
-    from xanalyzer.workspace import Workspace
+    from xenoanalyzer import devirt, triage
+    from xenoanalyzer.workspace import Workspace
 
     settings = _settings_or_skip()
     ws = Workspace.create(SAMPLE, tmp_path / "ws")
@@ -66,8 +66,8 @@ def test_scan_finds_tvm0_and_roots(tmp_path):
 
 @pytest.mark.skipif(not SAMPLE, reason="NOT_RUN (no XA_SAMPLE_TVM)")
 def test_run_one_root_writes_listing(tmp_path):
-    from xanalyzer import devirt, triage
-    from xanalyzer.workspace import Workspace
+    from xenoanalyzer import devirt, triage
+    from xenoanalyzer.workspace import Workspace
 
     settings = _settings_or_skip()
     ws = Workspace.create(SAMPLE, tmp_path / "ws")
@@ -89,8 +89,8 @@ def test_run_one_root_writes_listing(tmp_path):
     reason="NOT_RUN (needs XA_SAMPLE_TVM + XA_VERIFY_WRITE=1 + XA_ALLOW_HOST_EXEC=1)",
 )
 def test_verify_reports_verified(tmp_path):
-    from xanalyzer import devirt, triage
-    from xanalyzer.workspace import Workspace
+    from xenoanalyzer import devirt, triage
+    from xenoanalyzer.workspace import Workspace
 
     settings = _settings_or_skip()
     ws = Workspace.create(SAMPLE, tmp_path / "ws")

@@ -1,4 +1,4 @@
-"""MCP server exposing the XAnalyzer toolflow to agents."""
+"""MCP server exposing the XenoAnalyzer toolflow to agents."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ from .util import sha256_file
 from .workspace import Workspace
 
 INSTRUCTIONS = """\
-XAnalyzer is a local, read-only reverse-engineering toolflow. Always work on a workspace
+XenoAnalyzer is a local, read-only reverse-engineering toolflow. Always work on a workspace
 copy under `workspaces/`, never on the original sample, and prefer `xa_pipeline` over
 hand-driving stages.
 
@@ -71,8 +71,8 @@ Rules:
 - YARA rules must stay ASCII; `xa_yara_validate` is the only evidence that a rule discriminates.
 - Read `reports/report.md` for cited evidence ids, and `manifest.json` for stage argv/hashes.
 - Stage manuals (triage, unpack-vmp, unpack-themida, devirt-tvm, native-decompile,
-  emulation, apk, yara) ship with the `xanalyzer` skill; if it is installed, load
-  `skill://xanalyzer/references/<stage>.md` when a route needs the per-stage gates.
+  emulation, apk, yara) ship with the `xenoanalyzer` skill; if it is installed, load
+  `skill://xenoanalyzer/references/<stage>.md` when a route needs the per-stage gates.
 """
 
 IDLE_SECONDS = 1800
@@ -89,7 +89,7 @@ APK_OPS = (
     "decompile",
 )
 
-mcp = FastMCP("xanalyzer", instructions=INSTRUCTIONS)
+mcp = FastMCP("xenoanalyzer", instructions=INSTRUCTIONS)
 _toolchain: Toolchain | None = None
 
 

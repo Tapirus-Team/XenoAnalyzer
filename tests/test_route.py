@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from xanalyzer import route as route_mod
-from xanalyzer.stages import (
+from xenoanalyzer import route as route_mod
+from xenoanalyzer.stages import (
     STAGE_APK_DECOMPILE,
     STAGE_APK_EXTRACT,
     STAGE_APK_RECON,

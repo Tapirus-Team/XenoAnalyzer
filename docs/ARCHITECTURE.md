@@ -1,6 +1,6 @@
 # 架构
 
-XAnalyzer 把一次逆向分析拆成「workspace 记录事实 → 工具适配器执行 → 能力模块守门 → CLI/MCP/skill 驱动」四层。所有结论都从 `manifest.json` 与它登记的 artifact 读出来，报告不引用未登记的文件。
+XenoAnalyzer 把一次逆向分析拆成「workspace 记录事实 → 工具适配器执行 → 能力模块守门 → CLI/MCP/skill 驱动」四层。所有结论都从 `manifest.json` 与它登记的 artifact 读出来，报告不引用未登记的文件。
 
 ## 1. 分层
 
@@ -30,7 +30,7 @@ flowchart LR
 | 工具适配器 | `tools/*.py`、`toolchain.py` | 只做 argv 构造 → 子进程 → 解析输出/JSON → 规范化错误；不重写工具逻辑 |
 | 能力模块 | `triage/strings/route/unpack/devirt/decompile/emulate/unicorn_engine/apk/yara_rules/report/pipeline` | 组合适配器、执行硬门禁、写 stage；`emulate` 在 xa-emu 与 unicorn 间分派 |
 | 接口 | `cli.py`、`mcp_server.py` | `xa` 确定性命令面；`xa-mcp` stdio 协议面 |
-| Skills | `skills/xanalyzer/SKILL.md` + `references/*.md` | 入口与路由分支在 SKILL.md；阶段工作流、门禁解释与交接边界在 references，按需加载 |
+| Skills | `skills/xenoanalyzer/SKILL.md` + `references/*.md` | 入口与路由分支在 SKILL.md；阶段工作流、门禁解释与交接边界在 references，按需加载 |
 
 `toolchain.py` 的 `features` 决定能力是否开放：`native_decompile`、`emu_pe`、`emu_unicorn`、`pe_unpack_vmp`、`pe_unpack_themida`、`tvm_devirt`、`android`、`yara`。required 工具（`fast-decomp`、`xa-emu`、`yara_x`、Python 依赖）缺失时 `xa doctor` 退出 1；optional 工具缺失只把对应能力置 false，相关 stage 记 `NOT_RUN`。
 

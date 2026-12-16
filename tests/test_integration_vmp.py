@@ -12,9 +12,9 @@ pytestmark = pytest.mark.skipif(not SAMPLE, reason="NOT_RUN (no XA_SAMPLE_VMP)")
 
 
 def test_vmp_unpack_decompile_and_yara(tmp_path):
-    from xanalyzer import decompile, triage, unpack
-    from xanalyzer.toolchain import Settings, Toolchain
-    from xanalyzer.workspace import Workspace
+    from xenoanalyzer import decompile, triage, unpack
+    from xenoanalyzer.toolchain import Settings, Toolchain
+    from xenoanalyzer.workspace import Workspace
 
     tc = Toolchain(Settings.load())
     tc.probe()

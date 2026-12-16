@@ -224,7 +224,7 @@ class Workspace:
         entry = {
             "id": record["id"],
             "status": status,
-            "tool": record.get("tool") or "xanalyzer",
+            "tool": record.get("tool") or "xenoanalyzer",
             "tool_version": record.get("tool_version") or __version__,
             "started_at": record.get("started_at") or now_iso(),
             "duration_ms": int(record.get("duration_ms") or 0),

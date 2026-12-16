@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main(argv: list[str] | None = None) -> int:
     argparse.ArgumentParser(description="Run xa doctor and print the toolchain.").parse_args(argv)
     result = subprocess.run(
-        [sys.executable, "-m", "xanalyzer.cli", "doctor", "--json"],
+        [sys.executable, "-m", "xenoanalyzer.cli", "doctor", "--json"],
         cwd=str(ROOT),
         capture_output=True,
         text=True,

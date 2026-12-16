@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from xanalyzer import __version__
-from xanalyzer.errors import GateError, ToolError, XaError
-from xanalyzer.util import (
+from xenoanalyzer import __version__
+from xenoanalyzer.errors import GateError, ToolError, XaError
+from xenoanalyzer.util import (
     _plain_path,
     _within,
     ensure_under,
@@ -163,4 +163,4 @@ def _python():
 
 def test_imports_resolve_without_extras():
     # guards against accidental optional deps at import time
-    assert importlib.util.find_spec("xanalyzer.util") is not None
+    assert importlib.util.find_spec("xenoanalyzer.util") is not None

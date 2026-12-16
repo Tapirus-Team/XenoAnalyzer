@@ -45,10 +45,10 @@ def render(ws: Workspace) -> str:
     lines: list[str] = []
     add = lines.append
 
-    add(f"# XAnalyzer report: {sample['original_name']}")
+    add(f"# XenoAnalyzer report: {sample['original_name']}")
     add("")
     add(f"- generated: {now_iso()}")
-    add(f"- xanalyzer: {__version__}")
+    add(f"- xenoanalyzer: {__version__}")
     add(f"- original: `{sample['original_path']}`")
     add(f"- workspace: `{ws.root}`")
     add(f"- original sha256: `{sample['sha256']}`")
@@ -87,7 +87,7 @@ def build(ws: Workspace) -> dict:
         {
             "id": STAGE_REPORT,
             "status": "ok" if ok else "failed",
-            "tool": "xanalyzer.report",
+            "tool": "xenoanalyzer.report",
             "tool_version": __version__,
             "duration_ms": int((time.monotonic() - started) * 1000),
             "argv": ["report", str(ws.root)],
@@ -469,13 +469,13 @@ def _how_it_works(ws: Workspace, add) -> None:
     add("### 10.3 Tool adapters")
     add("")
     add(
-        "- `config.Settings.load` resolves each binary: env override, then `config/xanalyzer.toml`, then "
+        "- `config.Settings.load` resolves each binary: env override, then `config/xenoanalyzer.toml`, then "
         "`bin/`, then the 3rdparty build output; the first existing path wins and there is no PATH fallback. "
         "`toolchain.py` probes versions and validates `path()`, and `xa doctor` is that same registry, not a "
         "second implementation."
     )
     add(
-        "- `src/xanalyzer/tools/*` are the subprocess adapters: `fastdecomp.py` (long-lived serve session, one "
+        "- `src/xenoanalyzer/tools/*` are the subprocess adapters: `fastdecomp.py` (long-lived serve session, one "
         "JSON request per line), `vmpunpack.py`, `unthemidator.py`, `tvm.py` with `tvm_bridge.py` (run inside "
         "the TVM virtualenv), `rustasc.py`, `yara_tool.py` (YARA-X Python bindings)."
     )

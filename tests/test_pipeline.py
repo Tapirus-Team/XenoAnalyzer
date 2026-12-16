@@ -6,9 +6,9 @@ from shutil import copy2
 
 from conftest import pe_gnu_marker
 
-from xanalyzer import pipeline, report
-from xanalyzer.errors import XaError
-from xanalyzer.workspace import Workspace
+from xenoanalyzer import pipeline, report
+from xenoanalyzer.errors import XaError
+from xenoanalyzer.workspace import Workspace
 
 
 def test_native_profile_runs_the_chain(tmp_path):

@@ -1,9 +1,9 @@
 ---
-name: xanalyzer
-description: 用 XAnalyzer（`xa` CLI / `xa-mcp`）做样本逆向：工作区与侦察、VMP/Themida 脱壳、TVM 反虚拟化、原生反编译（fast-decomp/Ghidra）、受控模拟与 oracle 对比、APK/DEX、YARA 特征与证据报告。当用户说「分析这个样本」「这是什么程序」「给份报告」「脱壳」「反编译」「YARA 特征」「APK 分析」，或拿到 PE/ELF/APK 不知从哪开始时使用。触发词：分析样本、端到端分析、xa pipeline、xa init、triage、路由选择、判断加壳、VMP、VMProtect、vmp-unpack、Themida、WinLicense、unthemidator、TVM、.tvm0、tvm-recover、guest listing、差分验证、fast-decomp、xa fd、原生反编译、伪代码、交叉引用、模拟执行、emulation、xa emu、trace、寄存器对比、oracle、APK、DEX、rust_ASC、findrefs、smali、YARA、特征提取、规则校验、baseline 误报、生成报告、详细分析、证据分级、报告模板。
+name: xenoanalyzer
+description: 用 XenoAnalyzer（`xa` CLI / `xa-mcp`）做样本逆向：工作区与侦察、VMP/Themida 脱壳、TVM 反虚拟化、原生反编译（fast-decomp/Ghidra）、受控模拟与 oracle 对比、APK/DEX、YARA 特征与证据报告。当用户说「分析这个样本」「这是什么程序」「给份报告」「脱壳」「反编译」「YARA 特征」「APK 分析」，或拿到 PE/ELF/APK 不知从哪开始时使用。触发词：分析样本、端到端分析、xa pipeline、xa init、triage、路由选择、判断加壳、VMP、VMProtect、vmp-unpack、Themida、WinLicense、unthemidator、TVM、.tvm0、tvm-recover、guest listing、差分验证、fast-decomp、xa fd、原生反编译、伪代码、交叉引用、模拟执行、emulation、xa emu、trace、寄存器对比、oracle、APK、DEX、rust_ASC、findrefs、smali、YARA、特征提取、规则校验、baseline 误报、生成报告、详细分析、证据分级、报告模板。
 ---
 
-# XAnalyzer
+# XenoAnalyzer
 
 单入口 skill：先跑 pipeline，再按 `stopped_at` 与路由加载 `references/` 里的参考手册。各阶段的参数、门禁与坑只在参考手册里维护一份；本文只保留入口、判读口径与交付格式。
 
@@ -45,16 +45,16 @@ profile 与路由：`native-x64→native`、`vmp→vmp`、`themida→themida`、
 
 | 场景 | 手册 |
 |---|---|
-| 新样本侦察、`route` 判读、读报告 §0 的能力面（导入表为主，字符串补充） | `skill://xanalyzer/references/triage.md` |
-| 详细分析回路：问题拆解、证据分级、调用链、停止与交接 | `skill://xanalyzer/references/analysis.md` |
-| 技术报告模板：章节、claim 写法、E/S 引用、质量检查 | `skill://xanalyzer/references/report.md` |
-| VMProtect / `.vmp0` / generic-packer 脱壳 | `skill://xanalyzer/references/unpack-vmp.md` |
-| Themida / WinLicense / Code Virtualizer 脱壳与 VM 入口 | `skill://xanalyzer/references/unpack-themida.md` |
-| `.tvm0` 反虚拟化与差分验证 | `skill://xanalyzer/references/devirt-tvm.md` |
-| x86-64 PE/ELF 反编译；PE32 走 Ghidra | `skill://xanalyzer/references/native-decompile.md` |
-| 受控模拟与 oracle 对比 | `skill://xanalyzer/references/emulation.md` |
-| APK / DEX 侦察、提取与反编译 | `skill://xanalyzer/references/apk.md` |
-| YARA 候选、编译与误报门禁 | `skill://xanalyzer/references/yara.md` |
+| 新样本侦察、`route` 判读、读报告 §0 的能力面（导入表为主，字符串补充） | `skill://xenoanalyzer/references/triage.md` |
+| 详细分析回路：问题拆解、证据分级、调用链、停止与交接 | `skill://xenoanalyzer/references/analysis.md` |
+| 技术报告模板：章节、claim 写法、E/S 引用、质量检查 | `skill://xenoanalyzer/references/report.md` |
+| VMProtect / `.vmp0` / generic-packer 脱壳 | `skill://xenoanalyzer/references/unpack-vmp.md` |
+| Themida / WinLicense / Code Virtualizer 脱壳与 VM 入口 | `skill://xenoanalyzer/references/unpack-themida.md` |
+| `.tvm0` 反虚拟化与差分验证 | `skill://xenoanalyzer/references/devirt-tvm.md` |
+| x86-64 PE/ELF 反编译；PE32 走 Ghidra | `skill://xenoanalyzer/references/native-decompile.md` |
+| 受控模拟与 oracle 对比 | `skill://xenoanalyzer/references/emulation.md` |
+| APK / DEX 侦察、提取与反编译 | `skill://xenoanalyzer/references/apk.md` |
+| YARA 候选、编译与误报门禁 | `skill://xenoanalyzer/references/yara.md` |
 
 ## 报告怎么读
 

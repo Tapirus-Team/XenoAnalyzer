@@ -8,10 +8,10 @@ from pathlib import Path
 import pytest
 from conftest import pe_gnu_marker
 
-from xanalyzer import emulate, triage, unicorn_engine
-from xanalyzer.errors import GateError, XaError
-from xanalyzer.toolchain import Settings, Toolchain
-from xanalyzer.workspace import Workspace
+from xenoanalyzer import emulate, triage, unicorn_engine
+from xenoanalyzer.errors import GateError, XaError
+from xenoanalyzer.toolchain import Settings, Toolchain
+from xenoanalyzer.workspace import Workspace
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 PE32 = FIXTURES / "pe32-synthetic.exe"
@@ -404,7 +404,7 @@ def test_diff_accepts_explicit_dump_flag(ws, toolchain):
 
 
 def test_cli_auto_keeps_xaemu_for_x64(ws):
-    from xanalyzer.cli import main
+    from xenoanalyzer.cli import main
 
     assert (
         main(
@@ -428,6 +428,6 @@ def test_cli_auto_keeps_xaemu_for_x64(ws):
 
 
 def test_cli_unicorn_pe_run(pe32_ws):
-    from xanalyzer.cli import main
+    from xenoanalyzer.cli import main
 
     assert main(["emu", "run", "--ws", str(pe32_ws.root), "--mode", "pe", "--engine", "unicorn"]) == 0

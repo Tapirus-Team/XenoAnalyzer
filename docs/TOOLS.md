@@ -1,6 +1,6 @@
 # 工具适配
 
-所有二进制由 `scripts/build_tools.py` 构建并复制到 `bin/`；`xa doctor` 探测后再决定能力开关。路径解析顺序：环境变量 > `config/xanalyzer.toml` > 自动发现 > 内置默认。
+所有二进制由 `scripts/build_tools.py` 构建并复制到 `bin/`；`xa doctor` 探测后再决定能力开关。路径解析顺序：环境变量 > `config/xenoanalyzer.toml` > 自动发现 > 内置默认。
 
 ```powershell
 python scripts/build_tools.py                 # 构建缺失工具
@@ -9,16 +9,16 @@ python scripts/build_tools.py --only fast-decomp,xa-emu
 python scripts/build_tools.py --rebuild       # 强制重编 unthemidator 等
 ```
 
-`uvx` 安装的包不携带 native 工具与 TVM 运行时。默认从仓库下载固定 SHA-256 的 `vendor/xanalyzer-tools-win64-2.zip`：
+`uvx` 安装的包不携带 native 工具与 TVM 运行时。默认从仓库下载固定 SHA-256 的 `vendor/xenoanalyzer-tools-win64.zip`：
 
 ```powershell
-uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install tools
-uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install tools --check
-uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install tools --from .
-uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install tools --url <zip> --sha256 <digest>
+uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install tools
+uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install tools --check
+uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install tools --from .
+uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install tools --url <zip> --sha256 <digest>
 ```
 
-安装目标是 `Settings.repo/bin`（uvx 默认 `~/.xanalyzer/bin`）；`--from` 用离线 checkout/bundle，`--force` 覆盖已有文件，`--dry-run` 只打印计划。bundle 还含 `tvm-recover/` 源码，安装到 `$XA_HOME/3rdparty/tvm-recover`（已存在且有效时直接复用，`--force` 才替换），并创建 `$XA_HOME/.venvs/tvm`。bundle 由 `scripts/package_tools.py` 生成；默认 URL 钉在包含该 zip 的 commit，更新工具时发布新文件/commit 并同步 `TOOLS_BUNDLE_SHA256`。
+安装目标是 `Settings.repo/bin`（uvx 默认 `~/.xenoanalyzer/bin`）；`--from` 用离线 checkout/bundle，`--force` 覆盖已有文件，`--dry-run` 只打印计划。bundle 还含 `tvm-recover/` 源码，安装到 `$XA_HOME/3rdparty/tvm-recover`（已存在且有效时直接复用，`--force` 才替换），并创建 `$XA_HOME/.venvs/tvm`。bundle 由 `scripts/package_tools.py` 生成；默认 URL 跟随 `main`，内容由 `TOOLS_BUNDLE_SHA256` 固定；更新工具时发布新文件并同步该哈希。
 
 | feature | 依赖 | 缺失后果 |
 | --- | --- | --- |
@@ -48,10 +48,10 @@ required：`fast-decomp`、`xa-emu`、`yara-x`、Python 依赖（`lief`、`capst
 ## 1.1 Ghidra（PE32 后端）
 
 - 使用：triage 为 PE32（`format=PE`、`arch=x86`）时 `xa fd` 自动分派；一次 `analyzeHeadless` 完成导入 + 分析 + 并行反编译，写 `artifacts/decompile/inventory.json`（带 `backend/threads/workers/elapsed_ms`）。项目缓存在 `artifacts/decompile/<binary>.ghidra/`，第二次起走 `-process -noanalysis`。
-- 安装发现：`XA_GHIDRA` → `GHIDRA_HOME` → `GHIDRA_INSTALL_DIR` → `config/xanalyzer.toml` 的 `ghidra=` → 本包 `tools/ghidra/`。环境变量命中时直接用系统安装，不下载。
+- 安装发现：`XA_GHIDRA` → `GHIDRA_HOME` → `GHIDRA_INSTALL_DIR` → `config/xenoanalyzer.toml` 的 `ghidra=` → 本包 `tools/ghidra/`。环境变量命中时直接用系统安装，不下载。
 - `uvx` 环境执行 `xa install ghidra` 可预下载固定 release（`ghidra_12.1.2_PUBLIC_20260605.zip`，sha256 固定）到 `$XA_HOME/tools/ghidra`，并用 `xa install ghidra --check` 查看；无安装时，首次 PE32 反编译仍会自动下载。校验 sha256 后解包并去掉顶层目录。
 - 依赖 JDK 21+（`application.java.min=21`）：首次 PE32 反编译优先用 `JAVA_HOME/bin/java` 或 PATH 中的 `java`（主版本 ≥21），都没有时自动下载 Temurin 21 到 `$XA_HOME/tools/jdk`。显式 `xa install ghidra` 无论系统是否已有 JDK，都会把 Temurin 21 安装到该目录；运行时仍优先用系统 JDK 21+，没有才用本地 Temurin。选中的 JDK 通过 `JAVA_HOME` 和 PATH 首位注入 headless 进程。下载失败（离线）或非 Windows 时报 `native.ghidra_java`（NOT_RUN）。`xa doctor` 的 `ghidra` 条目给出 `version`、`path` 与来源；缺 JDK 时 detail 提示首次运行会下载。
-- `XaDecompileParallel.java` 随 wheel 安装到 `share/xanalyzer/scripts/ghidra/`；源码仓库优先用 `scripts/ghidra/`。脚本编译缓存按 JDK 大版本分目录：包级 `$XA_HOME/tools/ghidra-scripts/jdk<major>/`，每个 JDK 只编译一次且跨 workspace 复用。Ghidra 的 class 缓存按源目录哈希、不分 JDK，跨 JDK 复用会触发 `UnsupportedClassVersionError`；源文件内容未变时不重写，保留 mtime 以命中缓存。
+- `XaDecompileParallel.java` 随 wheel 安装到 `share/xenoanalyzer/scripts/ghidra/`；源码仓库优先用 `scripts/ghidra/`。脚本编译缓存按 JDK 大版本分目录：包级 `$XA_HOME/tools/ghidra-scripts/jdk<major>/`，每个 JDK 只编译一次且跨 workspace 复用。Ghidra 的 class 缓存按源目录哈希、不分 JDK，跨 JDK 复用会触发 `UnsupportedClassVersionError`；源文件内容未变时不重写，保留 mtime 以命中缓存。
 - 并行：`xa fd open --jobs N` 设 `ParallelDecompiler` 共享池上限；`info.workers` 是实际参与的函数级线程数，`info.elapsed_ms` 只统计反编译阶段（不含导入与分析）。
 - 限制：只答 `info/functions/decompile`；`disasm/xrefs/strings/annotate` 等返回 `ghidra.op`。
 
@@ -65,7 +65,7 @@ required：`fast-decomp`、`xa-emu`、`yara-x`、Python 依赖（`lief`、`capst
   - `findrefs type` 只覆盖 const-class、check-cast、instance-of、new-instance、new-array、filled-new-array 的类型操作数，不是类定义搜索。
   - R8/D8 常量内联会让字段/常量引用 0 命中；改查调用方法体的反编译源码，不要据此判定“未使用”。
   - 只读 DEX/APK，不解析 ELF、resources、assets；native `.so` 交接。
-  - `export` 只接受 `<apk> <output_dir>`，没有过滤参数；带过滤时 XAnalyzer 复用 `listclass --prefix` + `getclass` 循环写到目标目录。
+  - `export` 只接受 `<apk> <output_dir>`，没有过滤参数；带过滤时 XenoAnalyzer 复用 `listclass --prefix` + `getclass` 循环写到目标目录。
   - `radguard` 子模块缺失时 `features.android=false`，APK stage 记 NOT_RUN。
 
 ## 3. vmp-unpack
@@ -165,7 +165,7 @@ required：`fast-decomp`、`xa-emu`、`yara-x`、Python 依赖（`lief`、`capst
 
 | 变量 | 作用 |
 | --- | --- |
-| `XA_HOME` | 数据根目录（源码仓库根；uvx 安装默认 `~/.xanalyzer`） |
+| `XA_HOME` | 数据根目录（源码仓库根；uvx 安装默认 `~/.xenoanalyzer`） |
 | `XA_WORKSPACES` | workspace 根目录 |
 | `XA_FASTDECOMP` / `XA_RUST_ASC` / `XA_VMP_UNPACK` / `XA_UNTHEMIDATOR` / `XA_EMU` | 覆盖对应工具路径 |
 | `XA_GHIDRA` / `GHIDRA_HOME` / `GHIDRA_INSTALL_DIR` | Ghidra 安装目录；都未设置时 `xa install ghidra` 或首次 PE32 反编译下载到 `$XA_HOME/tools/ghidra`。无 JDK 21+ 时同样下载 Temurin 21 到 `$XA_HOME/tools/jdk` |

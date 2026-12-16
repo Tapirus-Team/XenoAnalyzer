@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from xanalyzer.errors import GateError, XaError
-from xanalyzer.util import sha256_file, write_json
-from xanalyzer.workspace import Workspace
+from xenoanalyzer.errors import GateError, XaError
+from xenoanalyzer.util import sha256_file, write_json
+from xenoanalyzer.workspace import Workspace
 
 
 def make_sample(tmp_path, name="sample.bin", data=b"hello world"):
@@ -44,7 +44,7 @@ def test_create_reuses_same_workspace(tmp_path):
 
 def squat_workspace(root, sample, sha="0" * 64):
     """Create a directory occupying the workspace name for a different hash."""
-    from xanalyzer.util import safe_name
+    from xenoanalyzer.util import safe_name
 
     target = root / f"{safe_name(sample.stem)}-{sha256_file(sample)[:8]}"
     (target / "sample").mkdir(parents=True)
@@ -101,7 +101,7 @@ def test_record_stage_hashes_artifacts_and_updates_next(tmp_path):
         {
             "id": "triage",
             "status": "ok",
-            "tool": "xanalyzer.triage",
+            "tool": "xenoanalyzer.triage",
             "summary": "PE x86-64",
             "artifacts": ["artifacts/triage.json"],
             "verification": {"gate": "triage.parse", "result": "pass", "detail": ""},

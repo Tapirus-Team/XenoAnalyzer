@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "xanalyzer-toolflow"
+name = "xenoanalyzer"
 version = "0.1.0"
-description = "XAnalyzer - reverse-engineering toolflow: triage, unpack, devirt, decompile, emulate, apk, yara, report"
+description = "XenoAnalyzer - reverse-engineering toolflow: triage, unpack, devirt, decompile, emulate, apk, yara, report"
 readme = "README.md"
 requires-python = ">=3.12"
 authors = [{ name = "Tapirus-Team" }]
@@ -30,15 +30,14 @@ dependencies = [
 dev = ["pytest>=8"]
 
 [project.urls]
-Homepage = "https://github.com/Tapirus-Team/XAnalyzer"
-Repository = "https://github.com/Tapirus-Team/XAnalyzer"
-Issues = "https://github.com/Tapirus-Team/XAnalyzer/issues"
+Homepage = "https://github.com/Tapirus-Team/XenoAnalyzer"
+Repository = "https://github.com/Tapirus-Team/XenoAnalyzer"
+Issues = "https://github.com/Tapirus-Team/XenoAnalyzer/issues"
 
 [project.scripts]
-xa = "xanalyzer.cli:main"
-xanalyzer = "xanalyzer.cli:main"
-xanalyzer-toolflow = "xanalyzer.cli:main"
-xa-mcp = "xanalyzer.mcp_server:main"
+xa = "xenoanalyzer.cli:main"
+xenoanalyzer = "xenoanalyzer.cli:main"
+xa-mcp = "xenoanalyzer.mcp_server:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
@@ -47,20 +46,20 @@ package-dir = { "" = "src" }
 where = ["src"]
 
 [tool.setuptools.data-files]
-"share/xanalyzer/rules" = ["rules/protectors.yara"]
-"share/xanalyzer/scripts/ghidra" = ["scripts/ghidra/XaDecompileParallel.java"]
-"share/xanalyzer/skills/xanalyzer" = ["skills/xanalyzer/SKILL.md"]
-"share/xanalyzer/skills/xanalyzer/references" = [
-    "skills/xanalyzer/references/analysis.md",
-    "skills/xanalyzer/references/native-decompile.md",
-    "skills/xanalyzer/references/apk.md",
-    "skills/xanalyzer/references/emulation.md",
-    "skills/xanalyzer/references/triage.md",
-    "skills/xanalyzer/references/unpack-vmp.md",
-    "skills/xanalyzer/references/report.md",
-    "skills/xanalyzer/references/yara.md",
-    "skills/xanalyzer/references/unpack-themida.md",
-    "skills/xanalyzer/references/devirt-tvm.md",
+"share/xenoanalyzer/rules" = ["rules/protectors.yara"]
+"share/xenoanalyzer/scripts/ghidra" = ["scripts/ghidra/XaDecompileParallel.java"]
+"share/xenoanalyzer/skills/xenoanalyzer" = ["skills/xenoanalyzer/SKILL.md"]
+"share/xenoanalyzer/skills/xenoanalyzer/references" = [
+    "skills/xenoanalyzer/references/analysis.md",
+    "skills/xenoanalyzer/references/native-decompile.md",
+    "skills/xenoanalyzer/references/apk.md",
+    "skills/xenoanalyzer/references/emulation.md",
+    "skills/xenoanalyzer/references/triage.md",
+    "skills/xenoanalyzer/references/unpack-vmp.md",
+    "skills/xenoanalyzer/references/report.md",
+    "skills/xenoanalyzer/references/yara.md",
+    "skills/xenoanalyzer/references/unpack-themida.md",
+    "skills/xenoanalyzer/references/devirt-tvm.md",
 ]
 
 [tool.pytest.ini_options]

@@ -6,9 +6,9 @@ import pytest
 
 from conftest import fake_pe, pe_gnu_marker
 
-from xanalyzer import triage
-from xanalyzer.tools import yara_tool
-from xanalyzer.workspace import Workspace
+from xenoanalyzer import triage
+from xenoanalyzer.tools import yara_tool
+from xenoanalyzer.workspace import Workspace
 
 
 def parsed(sections, *, imports=20, entry_in_exec=True, arch="x86-64", fmt="PE", entry="0x1000"):

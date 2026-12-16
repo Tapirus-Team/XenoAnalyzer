@@ -227,7 +227,7 @@ def _safe_execute(ctx: Context, stage: str) -> dict:
                 {
                     "id": stage,
                     "status": "not_run",
-                    "tool": "xanalyzer.pipeline",
+                    "tool": "xenoanalyzer.pipeline",
                     "argv": ["pipeline", stage],
                     "exit_code": None,
                     "summary": f"not run: {exc.message}",
@@ -244,7 +244,7 @@ def _safe_execute(ctx: Context, stage: str) -> dict:
             {
                 "id": stage,
                 "status": "failed",
-                "tool": "xanalyzer.pipeline",
+                "tool": "xenoanalyzer.pipeline",
                 "argv": ["pipeline", stage],
                 "exit_code": None,
                 "summary": f"failed: {exc.message}",

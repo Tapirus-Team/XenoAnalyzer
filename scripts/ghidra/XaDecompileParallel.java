@@ -2,7 +2,7 @@
 // inventory.json shaped like fast-decomp's, so the report reads either backend.
 //
 // args: <outdir> [limit=8] [threads=0]  (threads=0 keeps the default pool size)
-// @category XAnalyzer
+// @category XenoAnalyzer
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;

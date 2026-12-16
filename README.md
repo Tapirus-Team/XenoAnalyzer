@@ -1,17 +1,17 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
-    <img src="assets/logo.svg" alt="XAnalyzer logo" width="360">
+    <img src="assets/logo.svg" alt="XenoAnalyzer logo" width="360">
   </picture>
 </p>
 
-# XAnalyzer
+# XenoAnalyzer
 
 <p align="center"><strong>English</strong> &nbsp;·&nbsp; <a href="#简体中文">简体中文</a></p>
 
 ## English
 
-XAnalyzer is one toolflow for reverse engineering: triage → packer/protector identification → emulation-based unpacking → decompilation / devirtualization → strings and feature extraction → YARA validation → evidence-backed report.
+XenoAnalyzer is one toolflow for reverse engineering: triage → packer/protector identification → emulation-based unpacking → decompilation / devirtualization → strings and feature extraction → YARA validation → evidence-backed report.
 
 - **Inputs:** x86 / x86-64 PE, ELF, and Android APK (DEX).
 - **Single source of truth:** every stage appends to `manifest.json` in a per-sample workspace. Artifacts are recorded by relative path + SHA-256, and the report cites only registered evidence (`E-xxx`).
@@ -78,28 +78,28 @@ uv run xa doctor --json
 Run the CLI without a checkout:
 
 ```powershell
-uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa --version
-uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa doctor
+uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa --version
+uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa doctor
 ```
 
 For a persistent installation (required before `xa install mcp` records the interpreter), use:
 
 ```powershell
-uv tool install git+https://github.com/Tapirus-Team/XAnalyzer
+uv tool install git+https://github.com/Tapirus-Team/XenoAnalyzer
 xa install mcp
 ```
 
 `uvx` installs the Python CLI, bundled skills, and protector rules; the native toolchain and TVM runtime are not in the wheel. Install the pinned Windows x64 bundle into the uvx data root:
 
 ```powershell
-uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install tools
-uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install ghidra
-uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install tools --check
-uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install ghidra --check
-uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa doctor --json
+uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install tools
+uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install ghidra
+uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install tools --check
+uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install ghidra --check
+uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa doctor --json
 ```
 
-The tools installer downloads the bundle from this repository, verifies its pinned SHA-256, and copies the binaries and catalogs into `~/.xanalyzer/bin`. The same bundle carries the `tvm-recover` source; the installer copies it to `~/.xanalyzer/3rdparty/tvm-recover` and uses `uv` to create `~/.xanalyzer/.venvs/tvm` with Python 3.13, capstone, llvmlite, and z3-solver. `xa install ghidra` downloads the pinned Ghidra 12.1.2 and Temurin 21 releases into `~/.xanalyzer/tools/ghidra` and `~/.xanalyzer/tools/jdk` (the explicit install fetches Temurin even when a system JDK exists; at runtime a system JDK 21+ is preferred). If skipped, the first PE32 decompilation downloads them automatically. No checkout is required. For an offline install, build the tools with `python scripts/bootstrap.py` and pass `--from <checkout>`; for a mirror, pass `--url <zip> --sha256 <digest>`. Installed tools and workspaces live under `~/.xanalyzer` by default; `XA_HOME` overrides it. Missing tools are reported by `xa doctor` and analysis stages record `NOT_RUN`. The PyPI distribution is `xanalyzer-toolflow` because `xanalyzer` is already taken; use `uvx --from xanalyzer-toolflow xa` (or `uvx xanalyzer-toolflow`) after release.
+The tools installer downloads the bundle from this repository, verifies its pinned SHA-256, and copies the binaries and catalogs into `~/.xenoanalyzer/bin`. The same bundle carries the `tvm-recover` source; the installer copies it to `~/.xenoanalyzer/3rdparty/tvm-recover` and uses `uv` to create `~/.xenoanalyzer/.venvs/tvm` with Python 3.13, capstone, llvmlite, and z3-solver. `xa install ghidra` downloads the pinned Ghidra 12.1.2 and Temurin 21 releases into `~/.xenoanalyzer/tools/ghidra` and `~/.xenoanalyzer/tools/jdk` (the explicit install fetches Temurin even when a system JDK exists; at runtime a system JDK 21+ is preferred). If skipped, the first PE32 decompilation downloads them automatically. No checkout is required. For an offline install, build the tools with `python scripts/bootstrap.py` and pass `--from <checkout>`; for a mirror, pass `--url <zip> --sha256 <digest>`. Installed tools and workspaces live under `~/.xenoanalyzer` by default; `XA_HOME` overrides it. Missing tools are reported by `xa doctor` and analysis stages record `NOT_RUN`. The PyPI distribution is `xenoanalyzer`; use `uvx --from xenoanalyzer xa` (or `uvx xenoanalyzer`) after release.
 
 ## Commands
 
@@ -131,11 +131,11 @@ The tools installer downloads the bundle from this repository, verifies its pinn
 | TVM `.tvm0` | `xa devirt scan` → `xa devirt run --root 0x...` → check `truncated` / `unresolved` → optional `xa devirt verify --allow-host-exec` |
 | APK | `xa apk recon` → `xa apk extract` → `xa apk decompile --prefix ...` → `xa yara ...` on the extracted `classes*.dex` |
 
-Path resolution order is environment variable > `config/xanalyzer.toml` > auto-discovery > built-in default; start from `config/xanalyzer.example.toml`.
+Path resolution order is environment variable > `config/xenoanalyzer.toml` > auto-discovery > built-in default; start from `config/xenoanalyzer.example.toml`.
 
 | Variable | Effect |
 |---|---|
-| `XA_HOME` | data root (checkout root; installed default: `~/.xanalyzer`) |
+| `XA_HOME` | data root (checkout root; installed default: `~/.xenoanalyzer`) |
 | `XA_WORKSPACES` | workspace root |
 | `XA_FASTDECOMP` / `XA_RUST_ASC` / `XA_VMP_UNPACK` / `XA_UNTHEMIDATOR` / `XA_EMU` | override the corresponding tool path |
 | `XA_ALLOW_HOST_EXEC=1` | equivalent to `--allow-host-exec` (runs patched images in `devirt verify`) |
@@ -153,14 +153,14 @@ The entry written by the installer:
 ```json
 {"type": "stdio",
  "command": "<python>",
- "args": ["-m", "xanalyzer.mcp_server"],
+ "args": ["-m", "xenoanalyzer.mcp_server"],
  "env": {"XA_HOME": "<repo>"},
  "timeout": 600000}
 ```
 
-The installer backs up the existing `mcp.json` as `mcp.json.bak-<timestamp>` and leaves other servers untouched. It does not delete standalone `fast-decomp` / `rust_ASC` entries, but XAnalyzer already proxies those capabilities, so mounting both duplicates tools.
+The installer backs up the existing `mcp.json` as `mcp.json.bak-<timestamp>` and leaves other servers untouched. It does not delete standalone `fast-decomp` / `rust_ASC` entries, but XenoAnalyzer already proxies those capabilities, so mounting both duplicates tools.
 
-`uvx` runs from an ephemeral environment. Install persistently with `uv tool install git+https://github.com/Tapirus-Team/XAnalyzer` before `xa install mcp`, or pass `--python <interpreter>` to use an existing environment.
+`uvx` runs from an ephemeral environment. Install persistently with `uv tool install git+https://github.com/Tapirus-Team/XenoAnalyzer` before `xa install mcp`, or pass `--python <interpreter>` to use an existing environment.
 
 17 tools: `xa_doctor`, `xa_init`, `xa_status`, `xa_triage`, `xa_route`, `xa_strings`, `xa_unpack`, `xa_devirt`, `xa_emu`, `xa_fd`, `xa_apk`, `xa_yara_suggest`, `xa_yara_compile`, `xa_yara_scan`, `xa_yara_validate`, `xa_report`, `xa_pipeline`.
 
@@ -171,9 +171,9 @@ uv run xa install skills --check
 uv run xa install skills
 ```
 
-The installer copies `skills/xanalyzer*`; it removes legacy top-level `xanalyzer-*` skills and leaves other skills untouched.
+The installer copies `skills/xenoanalyzer*`; it removes legacy top-level `xenoanalyzer-*` skills and leaves other skills untouched.
 
-One entry skill plus ten on-demand references (`skills/README.md`): `xanalyzer` is the only entry point; stage details live in `skills/xanalyzer/references/` and are loaded according to `stopped_at` / route.
+One entry skill plus ten on-demand references (`skills/README.md`): `xenoanalyzer` is the only entry point; stage details live in `skills/xenoanalyzer/references/` and are loaded according to `stopped_at` / route.
 
 ## Safety model
 
@@ -185,7 +185,7 @@ One entry skill plus ten on-demand references (`skills/README.md`): `xanalyzer` 
 ## Repository layout
 
 ```text
-src/xanalyzer/     CLI, MCP server, capability modules, tool adapters
+src/xenoanalyzer/     CLI, MCP server, capability modules, tool adapters
 tools/             xa-emu (Rust) and the first-party adapter scripts
 3rdparty/          vendored upstream projects (read-only)
 rules/             protector YARA rules
@@ -236,11 +236,11 @@ Vendored sources are kept unmodified under `3rdparty/` and built into `bin/` by 
 - `vmp-lazy-unpack` and `x86rc-emu` are **PolyForm Noncommercial 1.0.0**: noncommercial use only. Commercial use requires a separate license from the upstream author (see `COMMERCIAL.md` in each repository).
 - `unthemidator` ships no license file in the vendored tree and its README states no terms. Treat it as all rights reserved until the author publishes a license.
 - `unicorn` is GPL-2.0 upstream (`COPYING`); some PyPI metadata still declares BSD. Verify the upstream terms before redistributing binaries.
-- This repository has no top-level `LICENSE` file yet. Add one before distributing XAnalyzer or its binaries.
+- This repository has no top-level `LICENSE` file yet. Add one before distributing XenoAnalyzer or its binaries.
 
 ## Acknowledgements
 
-XAnalyzer is a thin orchestration layer over other people's work. The adapters in `src/xanalyzer/tools/` only build argv, run subprocesses, and normalize output; the analysis logic belongs to the upstream projects.
+XenoAnalyzer is a thin orchestration layer over other people's work. The adapters in `src/xenoanalyzer/tools/` only build argv, run subprocesses, and normalize output; the analysis logic belongs to the upstream projects.
 
 Thanks to:
 
@@ -272,7 +272,7 @@ Upstream disclaimers apply: these are research tools intended for authorized sec
 
 <p align="center"><a href="#english">English</a> &nbsp;·&nbsp; <strong>简体中文</strong></p>
 
-XAnalyzer 把逆向分析收敛成一条工具流：侦察 → 壳/保护识别 → 模拟执行脱壳 → 反编译/反虚拟化 → 字符串与特征提取 → YARA 校验 → 带证据的报告。
+XenoAnalyzer 把逆向分析收敛成一条工具流：侦察 → 壳/保护识别 → 模拟执行脱壳 → 反编译/反虚拟化 → 字符串与特征提取 → YARA 校验 → 带证据的报告。
 
 - **输入：** x86 / x86-64 PE、ELF、Android APK（DEX）。
 - **唯一事实来源：** 每个 stage 追加到 workspace 内的 `manifest.json`；artifact 以「相对路径 + SHA-256」登记，报告只引用登记过的证据（`E-xxx`）。
@@ -339,28 +339,28 @@ uv run xa doctor --json
 不克隆仓库直接运行：
 
 ```powershell
-uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa --version
-uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa doctor
+uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa --version
+uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa doctor
 ```
 
 需要持久安装（`xa install mcp` 要记录解释器路径）时：
 
 ```powershell
-uv tool install git+https://github.com/Tapirus-Team/XAnalyzer
+uv tool install git+https://github.com/Tapirus-Team/XenoAnalyzer
 xa install mcp
 ```
 
 `uvx` 安装 Python CLI、内置 skill 与 protector 规则，native 工具链与 TVM 运行时不在 wheel 里。安装仓库中固定的 Windows x64 bundle：
 
 ```powershell
-uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install tools
-uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install ghidra
-uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install tools --check
-uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa install ghidra --check
-uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa doctor --json
+uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install tools
+uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install ghidra
+uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install tools --check
+uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install ghidra --check
+uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa doctor --json
 ```
 
-`xa install tools` 会从本仓库下载 bundle，校验固定的 SHA-256，再把二进制与 catalog 复制到 `~/.xanalyzer/bin`。同一 bundle 还带 `tvm-recover` 源码：安装器复制到 `~/.xanalyzer/3rdparty/tvm-recover`，并用 `uv` 创建 `~/.xanalyzer/.venvs/tvm`（Python 3.13 + capstone + llvmlite + z3-solver）。`xa install ghidra` 下载固定的 Ghidra 12.1.2 与 Temurin 21 到 `~/.xanalyzer/tools/ghidra` 与 `~/.xanalyzer/tools/jdk`（显式安装即使系统已有 JDK 也会下载 Temurin；运行时仍优先用系统 JDK 21+）；不预装时，第一次 PE32 反编译会自动下载。不需要源码 checkout。离线安装可先执行 `python scripts/bootstrap.py` 构建，再传 `--from <checkout>`；自定义镜像用 `--url <zip> --sha256 <digest>`。安装后的工具与 workspace 默认在 `~/.xanalyzer`，可用 `XA_HOME` 覆盖。缺失的工具由 `xa doctor` 报告，分析 stage 记 `NOT_RUN`。PyPI 分发包名是 `xanalyzer-toolflow`（`xanalyzer` 已被占用）；发布后用 `uvx --from xanalyzer-toolflow xa`（或 `uvx xanalyzer-toolflow`）。
+`xa install tools` 会从本仓库下载 bundle，校验固定的 SHA-256，再把二进制与 catalog 复制到 `~/.xenoanalyzer/bin`。同一 bundle 还带 `tvm-recover` 源码：安装器复制到 `~/.xenoanalyzer/3rdparty/tvm-recover`，并用 `uv` 创建 `~/.xenoanalyzer/.venvs/tvm`（Python 3.13 + capstone + llvmlite + z3-solver）。`xa install ghidra` 下载固定的 Ghidra 12.1.2 与 Temurin 21 到 `~/.xenoanalyzer/tools/ghidra` 与 `~/.xenoanalyzer/tools/jdk`（显式安装即使系统已有 JDK 也会下载 Temurin；运行时仍优先用系统 JDK 21+）；不预装时，第一次 PE32 反编译会自动下载。不需要源码 checkout。离线安装可先执行 `python scripts/bootstrap.py` 构建，再传 `--from <checkout>`；自定义镜像用 `--url <zip> --sha256 <digest>`。安装后的工具与 workspace 默认在 `~/.xenoanalyzer`，可用 `XA_HOME` 覆盖。缺失的工具由 `xa doctor` 报告，分析 stage 记 `NOT_RUN`。PyPI 分发包名是 `xenoanalyzer`；发布后用 `uvx --from xenoanalyzer xa`（或 `uvx xenoanalyzer`）。
 
 ## 常用命令
 
@@ -392,11 +392,11 @@ uvx --from git+https://github.com/Tapirus-Team/XAnalyzer xa doctor --json
 | TVM `.tvm0` | `xa devirt scan` → `xa devirt run --root 0x...` → 检查 `truncated` / `unresolved` → 可选 `xa devirt verify --allow-host-exec` |
 | APK | `xa apk recon` → `xa apk extract` → `xa apk decompile --prefix ...` → 对提取出的 `classes*.dex` 跑 `xa yara ...` |
 
-路径解析顺序：环境变量 > `config/xanalyzer.toml` > 自动发现 > 内置默认；可从 `config/xanalyzer.example.toml` 开始。
+路径解析顺序：环境变量 > `config/xenoanalyzer.toml` > 自动发现 > 内置默认；可从 `config/xenoanalyzer.example.toml` 开始。
 
 | 变量 | 作用 |
 |---|---|
-| `XA_HOME` | 数据根目录（源码仓库根；安装后默认 `~/.xanalyzer`） |
+| `XA_HOME` | 数据根目录（源码仓库根；安装后默认 `~/.xenoanalyzer`） |
 | `XA_WORKSPACES` | workspace 根目录 |
 | `XA_FASTDECOMP` / `XA_RUST_ASC` / `XA_VMP_UNPACK` / `XA_UNTHEMIDATOR` / `XA_EMU` | 覆盖对应工具路径 |
 | `XA_ALLOW_HOST_EXEC=1` | 等价 `--allow-host-exec`（`devirt verify` 运行补丁镜像） |
@@ -414,14 +414,14 @@ uv run xa install mcp             # 写 ~/.omp/agent/mcp.json
 ```json
 {"type": "stdio",
  "command": "<python>",
- "args": ["-m", "xanalyzer.mcp_server"],
+ "args": ["-m", "xenoanalyzer.mcp_server"],
  "env": {"XA_HOME": "<repo>"},
  "timeout": 600000}
 ```
 
-安装器会先备份 `mcp.json` 为 `mcp.json.bak-<timestamp>`，其它 server 原样保留。它不会删除独立的 `fast-decomp` / `rust_ASC` 条目，但 XAnalyzer 已代理同样能力，重复挂载会得到重复工具。
+安装器会先备份 `mcp.json` 为 `mcp.json.bak-<timestamp>`，其它 server 原样保留。它不会删除独立的 `fast-decomp` / `rust_ASC` 条目，但 XenoAnalyzer 已代理同样能力，重复挂载会得到重复工具。
 
-`uvx` 运行在临时环境里。执行 `xa install mcp` 前请先用 `uv tool install git+https://github.com/Tapirus-Team/XAnalyzer` 持久安装，或用 `--python <interpreter>` 指定已有解释器。
+`uvx` 运行在临时环境里。执行 `xa install mcp` 前请先用 `uv tool install git+https://github.com/Tapirus-Team/XenoAnalyzer` 持久安装，或用 `--python <interpreter>` 指定已有解释器。
 
 17 个工具：`xa_doctor`、`xa_init`、`xa_status`、`xa_triage`、`xa_route`、`xa_strings`、`xa_unpack`、`xa_devirt`、`xa_emu`、`xa_fd`、`xa_apk`、`xa_yara_suggest`、`xa_yara_compile`、`xa_yara_scan`、`xa_yara_validate`、`xa_report`、`xa_pipeline`。
 
@@ -432,9 +432,9 @@ uv run xa install skills --check
 uv run xa install skills
 ```
 
-安装器只复制 `skills/xanalyzer*`；它清理目标目录里旧的顶层 `xanalyzer-*` skill，不动其它 skill。
+安装器只复制 `skills/xenoanalyzer*`；它清理目标目录里旧的顶层 `xenoanalyzer-*` skill，不动其它 skill。
 
-一个入口 skill 加十份按需参考手册（`skills/README.md`）：`xanalyzer` 是唯一入口；阶段细节在 `skills/xanalyzer/references/`，由 `stopped_at` / 路由决定加载哪一份。
+一个入口 skill 加十份按需参考手册（`skills/README.md`）：`xenoanalyzer` 是唯一入口；阶段细节在 `skills/xenoanalyzer/references/`，由 `stopped_at` / 路由决定加载哪一份。
 
 ## 安全模型
 
@@ -446,7 +446,7 @@ uv run xa install skills
 ## 仓库布局
 
 ```text
-src/xanalyzer/     CLI、MCP server、能力模块、工具适配器
+src/xenoanalyzer/     CLI、MCP server、能力模块、工具适配器
 tools/             xa-emu（Rust）与第一方适配脚本
 3rdparty/          第三方上游源码（只读）
 rules/             保护器 YARA 规则
@@ -497,11 +497,11 @@ tests/             单元测试与样本门控集成测试
 - `vmp-lazy-unpack` 与 `x86rc-emu` 使用 **PolyForm Noncommercial 1.0.0**：仅限非商业用途。商业使用需向上游作者单独取得许可（见各仓库的 `COMMERCIAL.md`）。
 - `unthemidator` 在仓库内没有 LICENSE 文件，README 也未声明条款；在作者公布许可前，按保留所有权利处理。
 - `unicorn` 上游为 GPL-2.0（`COPYING`）；部分 PyPI 元数据仍标 BSD。分发二进制前请核对上游条款。
-- 本仓库目前没有顶层 `LICENSE` 文件；分发 XAnalyzer 或其二进制前请先补上。
+- 本仓库目前没有顶层 `LICENSE` 文件；分发 XenoAnalyzer 或其二进制前请先补上。
 
 ## 致谢
 
-XAnalyzer 是在他人工作之上的编排层。`src/xanalyzer/tools/` 里的适配器只负责构造 argv、跑子进程、规范化输出；分析逻辑属于各上游项目。
+XenoAnalyzer 是在他人工作之上的编排层。`src/xenoanalyzer/tools/` 里的适配器只负责构造 argv、跑子进程、规范化输出；分析逻辑属于各上游项目。
 
 感谢：
 

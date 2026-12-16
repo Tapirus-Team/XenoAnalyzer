@@ -36,7 +36,7 @@ CALL_TIMEOUT = 120
 def _params() -> StdioServerParameters:
     return StdioServerParameters(
         command=sys.executable,
-        args=["-c", "from xanalyzer.mcp_server import main; main()"],
+        args=["-c", "from xenoanalyzer.mcp_server import main; main()"],
     )
 
 

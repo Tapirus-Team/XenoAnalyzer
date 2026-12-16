@@ -25,9 +25,9 @@ STATUSES = frozenset({"ok", "partial", "failed", "skipped", "not_run"})
 RESULTS = frozenset({"pass", "fail", "not_run"})
 
 TOOLS: dict[str, str] = {
-    STAGE_TRIAGE: "xanalyzer.triage",
-    STAGE_TRIAGE_DUMP: "xanalyzer.triage",
-    STAGE_STRINGS: "xanalyzer.strings",
+    STAGE_TRIAGE: "xenoanalyzer.triage",
+    STAGE_TRIAGE_DUMP: "xenoanalyzer.triage",
+    STAGE_STRINGS: "xenoanalyzer.strings",
     STAGE_UNPACK_VMP: "vmp-unpack",
     STAGE_UNPACK_THEMIDA: "unthemidator",
     STAGE_DEVIRT_SCAN: "tvm-recover",
@@ -42,7 +42,7 @@ TOOLS: dict[str, str] = {
     STAGE_YARA_SUGGEST: "yara-x",
     STAGE_YARA_COMPILE: "yara-x",
     STAGE_YARA_VALIDATE: "yara-x",
-    STAGE_REPORT: "xanalyzer.report",
+    STAGE_REPORT: "xenoanalyzer.report",
 }
 
 

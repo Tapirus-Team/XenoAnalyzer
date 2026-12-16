@@ -24,8 +24,8 @@ def _protector_rules() -> Path:
     source = Path(__file__).resolve().parents[2] / "rules" / "protectors.yara"
     if source.is_file():
         return source
-    # The wheel installs rules under <prefix>/share/xanalyzer; a source checkout wins.
-    return Path(sysconfig.get_path("data")) / "share" / "xanalyzer" / "rules" / "protectors.yara"
+    # The wheel installs rules under <prefix>/share/xenoanalyzer; a source checkout wins.
+    return Path(sysconfig.get_path("data")) / "share" / "xenoanalyzer" / "rules" / "protectors.yara"
 
 
 PROTECTOR_RULES = _protector_rules()
@@ -582,7 +582,7 @@ def run(ws: Workspace, *, stage_id: str = STAGE_TRIAGE, artifact: str | None = N
     record = {
         "id": stage_id,
         "status": status,
-        "tool": "xanalyzer.triage",
+        "tool": "xenoanalyzer.triage",
         "tool_version": __version__,
         "duration_ms": int((time.monotonic() - started) * 1000),
         "argv": ["triage", str(sample)],

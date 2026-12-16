@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = ROOT / "skills" / "xanalyzer"
+SKILL = ROOT / "skills" / "xenoanalyzer"
 REFERENCES = sorted((SKILL / "references").glob("*.md"))
 EXPECTED_REFERENCES = {
     "analysis",
@@ -35,13 +35,13 @@ def _frontmatter(path: Path) -> dict[str, str]:
 
 
 def test_single_entry_skill():
-    present = sorted(path.name for path in (ROOT / "skills").glob("xanalyzer*"))
-    assert present == ["xanalyzer"]
+    present = sorted(path.name for path in (ROOT / "skills").glob("xenoanalyzer*"))
+    assert present == ["xenoanalyzer"]
 
 
 def test_frontmatter_and_structure():
     fields = _frontmatter(SKILL / "SKILL.md")
-    assert fields.get("name") == "xanalyzer"
+    assert fields.get("name") == "xenoanalyzer"
     description = fields.get("description", "")
     assert len(description) >= 20, "description must say when to use the skill"
     assert "使用" in description or "when" in description.lower()
@@ -69,6 +69,6 @@ def test_references_are_listed_and_complete():
 
 def test_readme_lists_every_entry():
     text = (ROOT / "skills" / "README.md").read_text(encoding="utf-8")
-    assert "`xanalyzer`" in text
+    assert "`xenoanalyzer`" in text
     for name in EXPECTED_REFERENCES:
         assert f"`{name}.md`" in text

@@ -8,11 +8,11 @@ import threading
 import pytest
 from conftest import pe_gnu_marker
 
-from xanalyzer import decompile
-from xanalyzer.errors import GateError, ToolError, XaError
-from xanalyzer.tools import fastdecomp
-from xanalyzer.tools.fastdecomp import FastDecompError, FastDecompSession
-from xanalyzer.workspace import Workspace
+from xenoanalyzer import decompile
+from xenoanalyzer.errors import GateError, ToolError, XaError
+from xenoanalyzer.tools import fastdecomp
+from xenoanalyzer.tools.fastdecomp import FastDecompError, FastDecompSession
+from xenoanalyzer.workspace import Workspace
 
 FAKE_SERVE = textwrap.dedent(
     """
@@ -198,7 +198,7 @@ def test_native_gate_accepts_x86_64_elf():
 
 
 def test_facts_for_reuses_matching_triage_artifact(tmp_path):
-    from xanalyzer import triage
+    from xenoanalyzer import triage
 
     ws = Workspace.create(pe_gnu_marker(), tmp_path / "ws")
     facts = triage.run(ws)

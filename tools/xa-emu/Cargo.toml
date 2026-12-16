@@ -2,7 +2,7 @@
 name = "xa-emu"
 version = "0.1.0"
 edition = "2021"
-description = "Controlled x86-64 emulation for XAnalyzer (x86rc-emu based)"
+description = "Controlled x86-64 emulation for XenoAnalyzer (x86rc-emu based)"
 
 [lib]
 name = "xa_emu"

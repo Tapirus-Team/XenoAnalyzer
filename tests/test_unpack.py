@@ -6,12 +6,12 @@ from types import SimpleNamespace
 import pytest
 from conftest import FakeToolchain, fake_pe, pe_gnu_marker
 
-from xanalyzer import unpack
-from xanalyzer.errors import GateError, XaError
-from xanalyzer.tools import unthemidator as themida_tool
-from xanalyzer.tools import vmpunpack
-from xanalyzer.util import ToolRun, write_json
-from xanalyzer.workspace import Workspace
+from xenoanalyzer import unpack
+from xenoanalyzer.errors import GateError, XaError
+from xenoanalyzer.tools import unthemidator as themida_tool
+from xenoanalyzer.tools import vmpunpack
+from xenoanalyzer.util import ToolRun, write_json
+from xenoanalyzer.workspace import Workspace
 
 
 # -- adapters ------------------------------------------------------------
@@ -151,14 +151,14 @@ def test_explicit_tool_still_requires_its_feature():
 
 # -- dump verification ---------------------------------------------------
 def test_missing_module_is_parsed_from_stderr():
-    from xanalyzer.tools import vmpunpack
+    from xenoanalyzer.tools import vmpunpack
 
     assert vmpunpack.missing_module("module missing from catalog winspool.drv\n") == "winspool.drv"
     assert vmpunpack.missing_module("loaded sample\n") is None
 
 
 def test_stage_module_copies_from_a_search_dir(tmp_path):
-    from xanalyzer.tools import vmpunpack
+    from xenoanalyzer.tools import vmpunpack
 
     source = tmp_path / "src"
     source.mkdir()
@@ -172,7 +172,7 @@ def test_stage_module_copies_from_a_search_dir(tmp_path):
 
 
 def test_trace_entries_reads_the_restored_entry(tmp_path):
-    from xanalyzer.tools import vmpunpack
+    from xenoanalyzer.tools import vmpunpack
 
     trace = tmp_path / "trace_1700000000000"
     trace.mkdir()
@@ -266,7 +266,7 @@ def test_verify_dump_rejects_empty(tmp_path):
 
 # -- end to end with a faked unpacker ------------------------------------
 def _vmp_workspace(tmp_path) -> Workspace:
-    from xanalyzer import triage
+    from xenoanalyzer import triage
 
     ws = Workspace.create(fake_pe("fake_pe_vmp0.exe"), tmp_path / "ws")
     parsed = triage.run(ws)
@@ -330,7 +330,7 @@ def test_unpack_vmp_failure_records_failed_stage(tmp_path, monkeypatch):
 
 
 def test_unpack_themida_requires_valid_vms_json(tmp_path, monkeypatch):
-    from xanalyzer import triage
+    from xenoanalyzer import triage
 
     ws = Workspace.create(fake_pe("fake_pe_vmp0.exe"), tmp_path / "ws")
     triage.run(ws)
@@ -357,7 +357,7 @@ def test_unpack_themida_requires_valid_vms_json(tmp_path, monkeypatch):
 
 
 def test_unpack_themida_success_records_vm_entries(tmp_path, monkeypatch):
-    from xanalyzer import triage
+    from xenoanalyzer import triage
 
     ws = Workspace.create(fake_pe("fake_pe_vmp0.exe"), tmp_path / "ws")
     triage.run(ws)

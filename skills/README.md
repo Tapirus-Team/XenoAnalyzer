@@ -1,13 +1,13 @@
-# XAnalyzer skills
+# XenoAnalyzer skills
 
-一个 `xanalyzer` skill + 8 份阶段手册 + 2 份方法与报告手册，对应 `xa` CLI 与 `xa-mcp` 的 17 个工具。
+一个 `xenoanalyzer` skill + 8 份阶段手册 + 2 份方法与报告手册，对应 `xa` CLI 与 `xa-mcp` 的 17 个工具。
 
 工具描述负责单阶段怎么调，skill 只负责顺序、判读与交付：`xa-mcp` 的 server instructions 与每个 `xa_*` 工具的 docstring 已给出参数和门禁；`SKILL.md` 只保留入口、`stopped_at` 分支与跨阶段口径，参考手册放进 `references/`，由路由决定加载哪一份。
 
 ## 结构
 
 ```text
-skills/xanalyzer/
+skills/xenoanalyzer/
   SKILL.md                    # 唯一入口：pipeline、路由分支、报告口径、交付
   references/
     triage.md                 # 侦察、route 判读、§0 能力面读法
@@ -46,17 +46,17 @@ uv run xa install skills --force   # 覆盖已存在目录
 
 当前仅支持 Windows x64；macOS/Linux 暂不支持。
 
-只复制 `skills/xanalyzer*`；安装时清理目标目录里旧的顶层 `xanalyzer-*` skill，不动其它 skill。
+只复制 `skills/xenoanalyzer*`；安装时清理目标目录里旧的顶层 `xenoanalyzer-*` skill，不动其它 skill。
 
 ## 读报告 §0 的口径
 
 `reports/report.md` §0 有两块能力面：`imports by module`（来自 `artifacts/triage.json` 的 PE 导入表，证明镜像声明依赖哪些 API）和 `string surface`（来自 `artifacts/strings.json`，证据编号见 report §8 的 `E-xxx`，补充协议字段、路径、端点与工具名单）。两块都是静态证据：导入表不证明函数被调用，字符串不证明字面量被使用。`E-xxx` 按 `(stage, path)` 动态排序，引用时写 `report §8 的 E-xxx`，不要硬编码编号。
 
-权威读法与桶表写在 `skills/xanalyzer/references/triage.md` 的「读 §0 的能力面（导入表为主，字符串补充）」；实际输出以 `xa report` 为准。
+权威读法与桶表写在 `skills/xenoanalyzer/references/triage.md` 的「读 §0 的能力面（导入表为主，字符串补充）」；实际输出以 `xa report` 为准。
 
 ## 写报告
 
-详细分析按 `skills/xanalyzer/references/analysis.md` 的回路；报告模板、E/S 引用和质量检查见 `skills/xanalyzer/references/report.md`。默认写 `reports/analysis.md`，不要改机器生成的 `reports/report.md`。
+详细分析按 `skills/xenoanalyzer/references/analysis.md` 的回路；报告模板、E/S 引用和质量检查见 `skills/xenoanalyzer/references/report.md`。默认写 `reports/analysis.md`，不要改机器生成的 `reports/report.md`。
 
 ## 共同前提
 

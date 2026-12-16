@@ -6,9 +6,9 @@ import json
 
 import pytest
 from conftest import pe_gnu_marker, thunks_exe
-from xanalyzer import decompile, report, strings, triage, yara_rules
-from xanalyzer.toolchain import Settings, Toolchain
-from xanalyzer.workspace import Workspace
+from xenoanalyzer import decompile, report, strings, triage, yara_rules
+from xenoanalyzer.toolchain import Settings, Toolchain
+from xenoanalyzer.workspace import Workspace
 
 MARKER = "XA_UNIQUE_MARKER_7f3c9a1e"
 
