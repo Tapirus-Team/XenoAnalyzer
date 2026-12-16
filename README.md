@@ -171,7 +171,7 @@ uv run xa install skills --check
 uv run xa install skills
 ```
 
-The installer copies `skills/xenoanalyzer*`; it removes legacy top-level `xenoanalyzer-*` skills and leaves other skills untouched.
+The installer copies `skills/xenoanalyzer*`; it removes legacy top-level `xanalyzer` / `xenoanalyzer-*` skills and leaves other skills untouched.
 
 One entry skill plus ten on-demand references (`skills/README.md`): `xenoanalyzer` is the only entry point; stage details live in `skills/xenoanalyzer/references/` and are loaded according to `stopped_at` / route.
 
@@ -432,7 +432,7 @@ uv run xa install skills --check
 uv run xa install skills
 ```
 
-安装器只复制 `skills/xenoanalyzer*`；它清理目标目录里旧的顶层 `xenoanalyzer-*` skill，不动其它 skill。
+安装器只复制 `skills/xenoanalyzer*`；它清理目标目录里旧的顶层 `xanalyzer` / `xenoanalyzer-*` skill，不动其它 skill。
 
 一个入口 skill 加十份按需参考手册（`skills/README.md`）：`xenoanalyzer` 是唯一入口；阶段细节在 `skills/xenoanalyzer/references/`，由 `stopped_at` / 路由决定加载哪一份。
 
