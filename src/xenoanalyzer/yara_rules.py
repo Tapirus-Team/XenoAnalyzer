@@ -319,19 +319,19 @@ def _opcode_candidates(
     try:
         toolchain.probe()
         if not toolchain.features.get("native_decompile"):
-            return [], "fast-decomp unavailable"
+            return [], "mashbox-decomp unavailable"
         session, info = _open_session(ws, toolchain)
     except XaError as exc:
-        return [], f"fast-decomp unavailable: {exc.message}"
+        return [], f"mashbox-decomp unavailable: {exc.message}"
     if session is None:
-        return [], "fast-decomp unavailable"
+        return [], "mashbox-decomp unavailable"
     try:
         listing = session.functions(limit=200)
     finally:
         session.close()
     functions = listing.get("functions") or []
     if not functions:
-        return [], "fast-decomp listed no functions"
+        return [], "mashbox-decomp listed no functions"
     ordered = sorted(functions, key=_function_priority)[:OPCODE_FUNCTIONS]
 
     sample = ws.active_sample_path()

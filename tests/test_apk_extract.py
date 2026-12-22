@@ -239,6 +239,29 @@ def test_recon_with_fake_tool(apk_ws, monkeypatch):
     assert record["verification"]["result"] == "pass"
 
 
+def test_recon_tool_failure_records_failed_without_missing_artifact(apk_ws, monkeypatch):
+    monkeypatch.setattr(
+        rustasc,
+        "listclass",
+        lambda exe, apk_path, **kwargs: ToolRun(
+            argv=["rust_ASC", "listclass"], cwd=".", exit_code=1, stderr="boom"
+        ),
+    )
+    monkeypatch.setattr(
+        rustasc,
+        "getmanifest",
+        lambda exe, apk_path, **kwargs: ToolRun(
+            argv=["rust_ASC", "getmanifest"], cwd=".", exit_code=1, stderr="boom"
+        ),
+    )
+    result = apk.recon(apk_ws, toolchain=fake_toolchain())
+    assert result["ok"] is False
+    record = apk_ws.latest(STAGE_APK_RECON)
+    assert record["status"] == "failed"
+    assert record["verification"]["result"] == "fail"
+    assert [artifact["path"] for artifact in record["artifacts"]] == ["artifacts/apk/recon.json"]
+
+
 def test_decompile_counts_and_skips_unsafe(apk_ws, monkeypatch):
     classes = "Lcom/poc/Main;\nLcom/poc/util/B;\nL//evil;\n"
 

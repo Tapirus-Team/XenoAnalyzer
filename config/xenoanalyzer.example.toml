@@ -6,13 +6,23 @@ repo = "D:/OpenSources/XenoAnalyzer"
 # XA_WORKSPACES
 workspaces = "D:/OpenSources/XenoAnalyzer/workspaces"
 
-# XA_FASTDECOMP / XA_RUST_ASC / XA_VMP_UNPACK / XA_UNTHEMIDATOR / XA_EMU
+# XA_MASHBOX_DECOMP / XA_RUST_ASC / XA_VMP_UNPACK / XA_UNTHEMIDATOR / XA_EMU
 # 留空表示自动发现：bin/ 优先，其次 3rdparty 的构建产物。
-# fast_decomp = ""
+# mashbox_decomp = ""
 # rust_asc = ""
 # vmp_unpack = ""
 # unthemidator = ""
 # xa_emu = ""
+
+# 可选新工具流（缺失时对应 stage 记 NOT_RUN）
+# XA_CAPA / XA_CAPA_RULES / XA_CAPA_SIGS
+# capa = "D:/OpenSources/XenoAnalyzer/bin/capa_cli.exe"
+# capa_rules = "D:/OpenSources/XenoAnalyzer/3rdparty/capa-rs/rules"
+# capa_sigs = ""
+# XA_DROIDSAW
+# droidsaw = "D:/OpenSources/XenoAnalyzer/bin/droidsaw.exe"
+# XA_APKPARSER
+# apkparser = "D:/OpenSources/XenoAnalyzer/bin/apkparser.exe"
 
 # XA_TVM_ROOT / XA_TVM_PYTHON / TVM_MSVC_BIN
 # tvm_root = "D:/OpenSources/XenoAnalyzer/3rdparty/tvm-recover"
@@ -23,3 +33,29 @@ workspaces = "D:/OpenSources/XenoAnalyzer/workspaces"
 timeout_sec = 300
 unpack_timeout_sec = 900
 devirt_verify_timeout_sec = 1800
+
+# 新 CLI 工具声明（也可覆盖内置工具的 path/probe_args）
+# [tools.my-linter]
+# path = "D:/tools/my-linter.exe"
+# env = "XA_MY_LINTER"
+# probe_args = ["--version"]
+# required = false
+# feature = "my_linter"
+
+# 声明式外部 CLI 阶段：零代码注入 route、artifact hash 与报告章节。
+# [[toolflows]]
+# id = "demo:scan"
+# tool = "my-linter"
+# argv = ["{exe}", "--input", "{sample}", "--out", "{artifact}"]
+# artifact = "artifacts/demo/scan.json"
+# gate = "demo.scan"
+# feature = "my_linter"
+# category = "plugin"
+# description = "Example external CLI stage"
+# routes = ["native-x64", "native-x86", "native-arm64", "vmp", "themida", "tvm"]
+# after = "strings"
+# optional_in_chain = true
+# requires_host_exec = false
+# timeout_sec = 300
+# report_title = "Demo scan"
+# skill_ref = "README.md"

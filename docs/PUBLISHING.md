@@ -29,6 +29,15 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
+离线工具包不打进仓库、wheel 或 PyPI，发布时在本地打包并上传到同一 GitHub Release：
+
+```powershell
+python scripts/package_tools.py
+# 将 dist/xenoanalyzer-tools-win64-complete.zip 上传为 GitHub Release 资产
+```
+
+`src/xenoanalyzer/install.py` 的 `TOOLS_BUNDLE_TAG` 必须指向该 Release tag，`TOOLS_BUNDLE_SHA256` 必须与上传资产一致。
+
 Tag 推送后 GitHub Actions 执行发布；发布完成后：
 
 ```powershell
@@ -52,5 +61,5 @@ uv publish --dry-run dist/*.whl dist/*.tar.gz
 python -m zipfile -l dist/xenoanalyzer-0.1.0-py3-none-any.whl
 ```
 
-Wheel 必须包含 `share/xenoanalyzer/` 下的 skill、protector rules 和 Ghidra postScript。
+Wheel 必须包含 `share/xenoanalyzer/` 下的 skill 与 protector rules。
 仓库目前没有顶层 `LICENSE` 文件；正式对外发布前需要确定项目许可证并加入包元数据。

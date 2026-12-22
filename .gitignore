@@ -10,6 +10,7 @@ __pycache__/
 build/
 target/
 dist/
+vendor/*.zip
 tests/fixtures/mov_rax_42.bin
 tests/fixtures/mov_eax_42.bin
 tests/fixtures/mov_eax_42_sse.bin
@@ -30,7 +31,4 @@ tests/fixtures/pe32-unknown-tail.exe
 tests/fixtures/pe32-unknown-slot.exe
 tests/fixtures/pe32-unknown-multi.exe
 3rdparty/
-tools/ghidra/
-tools/jdk/
-tools/ghidra-scripts/
 *.log

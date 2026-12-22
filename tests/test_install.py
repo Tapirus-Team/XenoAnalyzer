@@ -120,7 +120,16 @@ def test_skills_dry_run_creates_nothing(tmp_path):
 def _tools_bundle(root: Path) -> Path:
     bin_dir = root / "bin"
     bin_dir.mkdir(parents=True)
-    for name in ("fast-decomp.exe", "xa-emu.exe", "rust_ASC.exe", "vmp-unpack.exe", "unthemidator.exe"):
+    for name in (
+        "mashbox-decomp.exe",
+        "xa-emu.exe",
+        "rust_ASC.exe",
+        "vmp-unpack.exe",
+        "unthemidator.exe",
+        "apkparser.exe",
+        "capa_cli.exe",
+        "droidsaw.exe",
+    ):
         (bin_dir / name).write_bytes(b"MZ")
     for name in ("catalog.json", "catalog_32.json"):
         (bin_dir / name).write_text("{}", encoding="utf-8")
@@ -128,6 +137,10 @@ def _tools_bundle(root: Path) -> Path:
     (bin_dir / "vmp-unpack" / "catalog").mkdir(parents=True)
     (bin_dir / "vmp-unpack" / "catalog" / "catalog.json").write_text("{}", encoding="utf-8")
     (bin_dir / "vmp-unpack" / "catalog" / "ntdll.dll").write_bytes(b"MZ")
+    (bin_dir / "capa-rules").mkdir()
+    (bin_dir / "capa-rules" / "sample.yml").write_text("rule: x\n", encoding="utf-8")
+    (bin_dir / "flirt-sigs").mkdir()
+    (bin_dir / "flirt-sigs" / "sample.sig").write_bytes(b"sig")
     return bin_dir
 
 
@@ -138,26 +151,24 @@ def test_install_tools_copies_bundle(tmp_path):
     result = install.install_tools(bin_dir, repo)
 
     assert result["ok"] is True
-    assert (repo / "bin" / "fast-decomp.exe").is_file()
+    assert (repo / "bin" / "mashbox-decomp.exe").is_file()
+    assert (repo / "bin" / "capa_cli.exe").is_file()
+    assert (repo / "bin" / "droidsaw.exe").is_file()
+    assert (repo / "bin" / "apkparser.exe").is_file()
+    assert (repo / "bin" / "capa-rules" / "sample.yml").is_file()
+    assert (repo / "bin" / "flirt-sigs" / "sample.sig").is_file()
     assert (repo / "bin" / "vmp-unpack" / "catalog" / "ntdll.dll").is_file()
     assert install.inspect_tools(repo)["ok"] is True
 
 
-def test_tools_bundle_matches_pinned_sha256():
-    bundle = Path(__file__).resolve().parents[1] / "vendor" / install.TOOLS_BUNDLE_FILE
-
-    assert hashlib.sha256(bundle.read_bytes()).hexdigest() == install.TOOLS_BUNDLE_SHA256
-    with zipfile.ZipFile(bundle) as archive:
-        names = set(archive.namelist())
-    assert "bin/fast-decomp.exe" in names
-    assert "tvm-recover/requirements.txt" in names
-    assert "tvm-recover/engine/core/devirt.py" in names
-
-
-def test_tools_bundle_url_is_content_pinned():
-    assert install.TOOLS_BUNDLE_URL.startswith("https://")
-    assert install.TOOLS_BUNDLE_URL.endswith(f"/vendor/{install.TOOLS_BUNDLE_FILE}")
+def test_tools_bundle_url_is_github_release_asset():
+    assert install.TOOLS_BUNDLE_URL == (
+        "https://github.com/Tapirus-Team/XenoAnalyzer/releases/download/"
+        f"{install.TOOLS_BUNDLE_TAG}/{install.TOOLS_BUNDLE_FILE}"
+    )
     assert len(install.TOOLS_BUNDLE_SHA256) == 64
+    repo = Path(__file__).resolve().parents[1]
+    assert not (repo / "vendor" / install.TOOLS_BUNDLE_FILE).exists()
 
 
 def test_install_tools_downloads_bundle(tmp_path):
@@ -179,7 +190,7 @@ def test_install_tools_downloads_bundle(tmp_path):
 
     assert result["ok"] is True
     assert result["source"] == archive.as_uri()
-    assert (repo / "bin" / "fast-decomp.exe").is_file()
+    assert (repo / "bin" / "mashbox-decomp.exe").is_file()
 
 
 def test_install_tools_rejects_bad_bundle_sha(tmp_path):
@@ -218,28 +229,6 @@ def test_install_tools_copies_tvm_source(tmp_path, monkeypatch):
     assert calls
 
 
-def test_install_ghidra_check_and_download(tmp_path, monkeypatch):
-    from xenoanalyzer.tools import ghidra
-
-    launcher = ghidra.launcher(tmp_path / "tools" / "ghidra")
-    launcher.parent.mkdir(parents=True)
-    launcher.write_text("", encoding="utf-8")
-    check = install.install_ghidra(tmp_path, check=True)
-
-    assert check["ok"] is True
-    assert check["ghidra_present"] is True
-
-    target = tmp_path / "downloaded"
-    java = tmp_path / "tools" / "jdk" / "bin" / "java.exe"
-    monkeypatch.setattr(ghidra, "install", lambda repo: target)
-    monkeypatch.setattr(ghidra, "install_java", lambda repo: java)
-    result = install.install_ghidra(tmp_path)
-
-    assert result["ok"] is True
-    assert result["ghidra"] == str(target)
-    assert result["java"] == str(java)
-
-
 def test_install_tools_from_same_root_keeps_binaries(tmp_path):
     repo = tmp_path / "repo"
     bin_dir = _tools_bundle(repo)
@@ -248,7 +237,7 @@ def test_install_tools_from_same_root_keeps_binaries(tmp_path):
 
     assert result["ok"] is True
     assert result["installed"] == []
-    assert (bin_dir / "fast-decomp.exe").is_file()
+    assert (bin_dir / "mashbox-decomp.exe").is_file()
 
 
 def test_install_tools_dry_run_uses_bundle_tvm_source(tmp_path, monkeypatch):
@@ -318,7 +307,7 @@ def test_install_tvm_venv_runs_uv(tmp_path, monkeypatch):
 def test_install_tools_requires_required_binaries(tmp_path):
     bin_dir = tmp_path / "bundle" / "bin"
     bin_dir.mkdir(parents=True)
-    (bin_dir / "fast-decomp.exe").write_bytes(b"MZ")
+    (bin_dir / "mashbox-decomp.exe").write_bytes(b"MZ")
 
     with pytest.raises(XaError):
         install.install_tools(bin_dir, tmp_path / "repo")
@@ -329,7 +318,7 @@ def test_install_tools_check_reports_missing(tmp_path):
     result = install.install_tools(bin_dir, tmp_path / "repo", check=True)
 
     assert result["ok"] is False
-    assert "fast-decomp.exe" in result["missing_required"]
+    assert "mashbox-decomp.exe" in result["missing_required"]
     assert result["source"] == str(bin_dir.parent)
 
 

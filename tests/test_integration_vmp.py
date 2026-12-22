@@ -36,9 +36,6 @@ def test_vmp_unpack_decompile_and_yara(tmp_path):
     summary = result["summary"]
     assert summary["notes"] == ["vmp-unpack does not devirtualize"]
 
-    if facts["bits"] != 64:
-        pytest.skip("NOT_RUN (32-bit dump: fast-decomp is x86-64 only)")
-
     session, info = decompile.open(ws, toolchain=tc)
     try:
         assert info["functions"] > 0

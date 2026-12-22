@@ -32,7 +32,7 @@ flowchart LR
 | 接口 | `cli.py`、`mcp_server.py` | `xa` 确定性命令面；`xa-mcp` stdio 协议面 |
 | Skills | `skills/xenoanalyzer/SKILL.md` + `references/*.md` | 入口与路由分支在 SKILL.md；阶段工作流、门禁解释与交接边界在 references，按需加载 |
 
-`toolchain.py` 的 `features` 决定能力是否开放：`native_decompile`、`emu_pe`、`emu_unicorn`、`pe_unpack_vmp`、`pe_unpack_themida`、`tvm_devirt`、`android`、`yara`。required 工具（`fast-decomp`、`xa-emu`、`yara_x`、Python 依赖）缺失时 `xa doctor` 退出 1；optional 工具缺失只把对应能力置 false，相关 stage 记 `NOT_RUN`。
+`toolchain.py` 的 `features` 决定能力是否开放：`native_decompile`、`emu_pe`、`emu_unicorn`、`pe_unpack_vmp`、`pe_unpack_themida`、`tvm_devirt`、`android`、`yara`。required 工具（`mashbox-decomp`、`xa-emu`、`yara_x`、Python 依赖）缺失时 `xa doctor` 退出 1；optional 工具缺失只把对应能力置 false，相关 stage 记 `NOT_RUN`。
 
 ## 2. workspace 布局
 
@@ -56,9 +56,8 @@ workspaces/<stem>-<sha256[:8]>/
     devirt/scan.json  devirt/run.json
     devirt/listings/0x<root>.txt  devirt/listings/0x<root>.guest-state.json
     devirt/verify/<write-devirt 产物>
-    decompile/<binary>.fdproj/        # fast-decomp 项目
-    decompile/<binary>.ghidra/        # Ghidra 项目（PE32 后端）
-    decompile/inventory.json  decompile/ghidra/inventory.json
+    decompile/<binary>.mbproj/        # mashbox-decomp 项目
+    decompile/inventory.json
     decompile/session.json  decompile/annotations.jsonl  decompile/types.h
     emu/<run-id>/result.json  trace.jsonl  memory.bin
     apk/recon.json  classes.txt  AndroidManifest.xml  extract.json
@@ -76,7 +75,7 @@ workspaces/<stem>-<sha256[:8]>/
 
 ```json
 {
-  "schema": 1,
+  "schema": 2,
   "sample": {
     "original_path": "D:/samples/foo.exe",
     "original_name": "foo.exe",
@@ -104,13 +103,13 @@ workspaces/<stem>-<sha256[:8]>/
       "error": null
     }
   ],
-  "next": [{"stage": "decompile:open", "tool": "fast-decomp", "reason": "native x86-64 sample; open a fast-decomp session", "required": true}]
+  "next": [{"stage": "decompile:open", "tool": "mashbox-decomp", "reason": "native sample; open a mashbox-decomp session", "required": true}]
 }
 ```
 
 | 字段 | 含义 |
 | --- | --- |
-| `schema` | 固定 `1`；打开时校验，不匹配报 `workspace.schema` |
+| `schema` | 固定 `2`；打开时校验，不匹配报 `workspace.schema` |
 | `sample.format/arch` | 由 `triage` 回填到 `sample` 元数据 |
 | `active_sample` | `triage/strings/yara/decompile/emu` 默认使用的样本 |
 | `stages[]` | 追加式记录，同一 `id` 可有多条；读取方取 `started_at` 最新一条 |
@@ -128,7 +127,7 @@ stage 记录字段：`id`、`status`、`tool`、`tool_version`、`started_at`、
 - 报告与校验都只读每个 stage `id` 的**最新**记录（`stages.latest_stage/latest_stages`）；被重跑覆盖的旧记录保留在 `manifest.json`，但不参与证据锚定。
 - artifact 以「相对路径 + SHA256 + size」登记；报告第 8 节的 `E-001…` 由最新记录按 `(stage, path)` 排序生成，确定性可复现。
 - `report` stage 的门禁是 `report.evidence`：重新计算每个被引用 artifact 的哈希，任一缺失或不一致即 `result=fail`、`xa report` 退出 1，并把问题写进 `verification.detail` 与 `error`。
-- 未登记为 artifact 的产物不是证据锚点：`active/` 副本、`apk/dumped|decompiled|exported` 的文件、`.fdproj` 内容、`strings.json` 之外的中间文件；要引用它们必须经过 stage 的 `summary`/`data` 或另写 artifact。
+- 未登记为 artifact 的产物不是证据锚点：`active/` 副本、`apk/dumped|decompiled|exported` 的文件、`.mbproj` 内容、`strings.json` 之外的中间文件；要引用它们必须经过 stage 的 `summary`/`data` 或另写 artifact。
 - 实测行为：`reports/report.md` 每次渲染都会重写，而上一份 `report` 记录登记的是旧内容的哈希；因此同一 workspace 上第二次 `xa report` 会报 `hash mismatch reports/report.md (stage report)` 并退出 1。需要干净的 `report.evidence` 时用新 workspace。
 - `apk:decompile` 登记 `artifacts: []`：反编译覆盖只在 summary 里以 `ok/total` 形式出现，源码目录本身不逐个入账。
 
@@ -138,5 +137,5 @@ stage 记录字段：`id`、`status`、`tool`、`tool_version`、`started_at`、
 - **默认不执行原始样本**：静态解析 + 进程内模拟（xa-emu / unicorn）+ tvm-recover 解释器。唯一 host execution 是 `xa devirt verify`：`write-devirt.ps1` 的 `miniload`/`diff_payload` 会运行**打过补丁的镜像**，必须 `--allow-host-exec` 或 `XA_ALLOW_HOST_EXEC=1`，否则 stage 记 `not_run`（gate `devirt.host_exec`）。
 - **子进程**：`util.run_process` 只接受 argv 数组，不经 shell；cwd 显式给定（`unthemidator` 用 exe 目录，`tvm` 用 `engine/`，`vmp-unpack` 用 stage 目录）。
 - **输出落点**：`ensure_under` 拒绝绝对路径与 `..`；APK ZIP 条目做路径净化（丢弃 `..`、替换 `<>:"|?*` 与控制字符），DEX 类名转路径后同样校验，失败计入 `skipped_unsafe`；样本文件名 `safe_name` 化，保证 3rdparty 工具不遇到非 ASCII 路径。
-- **协议隔离**：`fast-decomp serve` 的 stdout 是 JSONL 协议，只把 stderr 写日志；`xa-mcp` 的 stdout 只承载 MCP 协议，日志走 stderr 与 workspace。
+- **协议隔离**：`mashbox-decomp serve` 的 stdout 是 JSONL 协议，只把 stderr 写日志；`xa-mcp` 的 stdout 只承载 MCP 协议，日志走 stderr 与 workspace。
 - **缺能力不猜**：工具/feature 缺失、样本路由不符、门禁未授权一律 `GateError` → stage `not_run`，不调用缺失工具，也不用“最高置信度”绕过 triage 路由。

@@ -1,4 +1,4 @@
-"""fast-decomp resident session: JSON-lines protocol over a pipe."""
+"""mashbox-decomp resident session: JSON-lines protocol, extended ops, sandboxing."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import ToolError, XaError
-from ..util import run_process
+from ..util import ensure_under, run_process, safe_name
 
 DEFAULT_REQUEST_TIMEOUT = 120
 DEFAULT_MAX_BYTES = 60_000
@@ -18,10 +18,18 @@ MAX_MAX_BYTES = 2_000_000
 MAX_LIMIT = 5_000
 
 # op -> parameters the protocol accepts (keeps callers from passing junk)
-OPS: dict[str, tuple[str, ...]] = {
+MASHBOX_OPS: dict[str, tuple[str, ...]] = {
     "info": (),
-    "functions": ("name", "regex", "source", "class", "limit", "cursor"),
-    "decompile": ("function", "address", "addresses", "facts", "max_bytes", "offset"),
+    "functions": ("name", "regex", "source", "class", "limit", "cursor", "address", "flag"),
+    "decompile": (
+        "function",
+        "address",
+        "addresses",
+        "facts",
+        "max_bytes",
+        "offset",
+        "exact",
+    ),
     "disasm": ("function", "address", "max_bytes", "offset"),
     "xrefs": ("address", "function", "string", "class", "global", "limit", "cursor"),
     "strings": ("grep", "regex", "referenced", "limit", "cursor"),
@@ -38,17 +46,88 @@ OPS: dict[str, tuple[str, ...]] = {
     "project_status": (),
     "changes_since": ("token", "limit", "cursor"),
     "help": (),
+    "search_const": ("value", "min", "max", "function", "name", "kind", "limit", "cursor"),
+    "search_bytes": ("pattern", "section", "exec_only", "limit", "cursor"),
+    "read_mem": ("address", "length", "format"),
+    "hw_scan": ("limit",),
+    "decompile_tree": (
+        "function",
+        "address",
+        "depth",
+        "direction",
+        "max_functions",
+        "max_bytes",
+        "skip_library",
+        "rank_by",
+    ),
+    "hot_trees": ("depth", "limit", "role", "skip_library"),
+    "call_path": ("from", "to", "max_depth", "max_paths", "decompile", "max_bytes"),
+    "import_defs": (
+        "header_path",
+        "header_text",
+        "dir",
+        "prefix",
+        "group",
+        "include_small",
+        "dry_run",
+    ),
+    "defs": ("name", "value", "group", "limit", "cursor"),
+    "batch": ("requests",),
+    "diff": ("other", "function", "only_changed", "limit"),
+    "inspect_container": ("path", "extract_dir"),
+    "deobf": (
+        "function",
+        "address",
+        "mba",
+        "opaque",
+        "cff",
+        "emu_strings",
+        "resolve_hashes",
+    ),
+    "slice": (
+        "function",
+        "address",
+        "direction",
+        "var",
+        "profile",
+        "source",
+        "sink",
+        "depth",
+        "limit",
+    ),
+    "trace": ("mode", "trace", "trace_a", "trace_b", "name", "function", "address"),
+    "extract": (
+        "function",
+        "address",
+        "depth",
+        "max_functions",
+        "verify",
+        "vectors",
+        "compile_check",
+    ),
+    "migrate": ("old_binary", "old_project", "dry_run", "force"),
+    "sig_info": ("path",),
+}
+
+_SANDBOX_KEYS: dict[str, tuple[str, ...]] = {
+    "inspect_container": ("extract_dir",),
+    "import_defs": ("header_path", "dir"),
+    "diff": ("other",),
+    "trace": ("trace", "trace_a", "trace_b"),
+    "migrate": ("old_binary", "old_project"),
 }
 
 
-class FastDecompError(XaError):
-    def __init__(self, message: str, *, code: str = "fastdecomp.error", candidates: Any = None) -> None:
+class MashboxError(XaError):
+    def __init__(self, message: str, *, code: str = "mashbox.error", candidates: Any = None) -> None:
         super().__init__(message, code=code, detail={"candidates": candidates} if candidates else None)
         self.candidates = candidates
 
 
-class FastDecompSession:
-    """One ``fast-decomp serve`` process. Requests are answered in order."""
+class MashboxSession:
+    """One ``mashbox-decomp serve`` process. Requests are answered in order."""
+
+    backend_name = "mashbox-decomp"
 
     def __init__(
         self,
@@ -59,6 +138,8 @@ class FastDecompSession:
         jobs: int = 0,
         log_path: str | Path | None = None,
         request_timeout: int = DEFAULT_REQUEST_TIMEOUT,
+        allowed_ops: dict[str, tuple[str, ...]] = MASHBOX_OPS,
+        workspace_root: str | Path | None = None,
     ) -> None:
         self.binary = Path(binary)
         self.project_dir = Path(project_dir)
@@ -66,6 +147,8 @@ class FastDecompSession:
         self.jobs = jobs
         self.log_path = Path(log_path) if log_path else None
         self.request_timeout = request_timeout
+        self.allowed_ops = allowed_ops
+        self.workspace_root = Path(workspace_root) if workspace_root else None
         self.token: int | None = None
         self.info: dict | None = None
 
@@ -80,7 +163,7 @@ class FastDecompSession:
     # -- lifecycle -------------------------------------------------------
     def start(self, timeout: int = 900) -> dict:
         if self._proc is not None:
-            raise XaError("session already started", code="fastdecomp.session")
+            raise XaError("session already started", code="mashbox.session")
         argv = [
             str(self.exe),
             "serve",
@@ -109,12 +192,12 @@ class FastDecompSession:
             )
         except OSError as exc:
             raise ToolError(
-                f"cannot start fast-decomp serve: {exc}",
+                f"cannot start mashbox-decomp serve: {exc}",
                 code="tool.spawn",
                 argv=argv,
                 stderr=str(exc),
             ) from exc
-        self._thread = threading.Thread(target=self._pump, name="fd-serve-reader", daemon=True)
+        self._thread = threading.Thread(target=self._pump, name="mashbox-serve-reader", daemon=True)
         self._thread.start()
         # the first answer is `info`; it doubles as the cold-start barrier
         self.info = self._send("info", {}, timeout=timeout)
@@ -154,7 +237,7 @@ class FastDecompSession:
             self._log_handle = None
         self._proc = None
 
-    def __enter__(self) -> "FastDecompSession":
+    def __enter__(self) -> "MashboxSession":
         self.start()
         return self
 
@@ -167,18 +250,24 @@ class FastDecompSession:
 
     # -- protocol --------------------------------------------------------
     def request(self, op: str, params: dict | None = None, timeout: int | None = None) -> Any:
-        if op not in OPS:
-            raise XaError(f"unknown fast-decomp op: {op}", code="bad-param")
-        allowed = OPS[op]
-        unknown = sorted(set(params or {}) - set(allowed))
+        if op not in self.allowed_ops:
+            raise XaError(f"unknown mashbox-decomp op: {op}", code="bad-param")
+        allowed = self.allowed_ops[op]
+        payload = dict(params or {})
+        unknown = sorted(set(payload) - set(allowed))
         if unknown:
             raise XaError(f"op {op} does not take {unknown}", code="bad-param")
-        return self._send(op, params or {}, timeout=timeout or self.request_timeout)
+        if self.workspace_root is not None:
+            for key in _SANDBOX_KEYS.get(op, ()):
+                value = payload.get(key)
+                if isinstance(value, str) and value:
+                    ensure_under(self.workspace_root, value)
+        return self._send(op, payload, timeout=timeout or self.request_timeout)
 
     def _send(self, op: str, params: dict, timeout: int | None = None) -> Any:
         timeout = timeout or self.request_timeout
         if self._proc is None or self._proc.stdin is None:
-            raise ToolError("fast-decomp session is not running", code="fastdecomp.closed")
+            raise ToolError("mashbox-decomp session is not running", code="mashbox.closed")
         self._next_id += 1
         request_id = self._next_id
         line = json.dumps({"id": request_id, "op": op, **params}, ensure_ascii=False)
@@ -187,8 +276,8 @@ class FastDecompSession:
             self._proc.stdin.flush()
         except (BrokenPipeError, OSError) as exc:
             raise ToolError(
-                f"fast-decomp session died before {op}: {exc}",
-                code="fastdecomp.closed",
+                f"mashbox-decomp session died before {op}: {exc}",
+                code="mashbox.closed",
                 argv=[str(self.exe), "serve", str(self.binary)],
                 stderr=self._stderr_tail(),
             ) from exc
@@ -198,7 +287,7 @@ class FastDecompSession:
         except queue.Empty:
             self.close()
             raise ToolError(
-                f"fast-decomp did not answer {op} within {timeout}s",
+                f"mashbox-decomp did not answer {op} within {timeout}s",
                 code="tool.timeout",
                 argv=[str(self.exe), "serve", str(self.binary)],
                 stderr=self._stderr_tail(),
@@ -206,8 +295,8 @@ class FastDecompSession:
         if raw is None:
             self.close()
             raise ToolError(
-                f"fast-decomp session closed while waiting for {op}",
-                code="fastdecomp.closed",
+                f"mashbox-decomp session closed while waiting for {op}",
+                code="mashbox.closed",
                 argv=[str(self.exe), "serve", str(self.binary)],
                 stderr=self._stderr_tail(),
             )
@@ -216,8 +305,8 @@ class FastDecompSession:
         except json.JSONDecodeError as exc:
             self.close()
             raise ToolError(
-                f"fast-decomp wrote a non-JSON line: {raw[:200]}",
-                code="fastdecomp.protocol",
+                f"mashbox-decomp wrote a non-JSON line: {raw[:200]}",
+                code="mashbox.protocol",
                 argv=[str(self.exe), "serve", str(self.binary)],
                 stdout=raw,
             ) from exc
@@ -225,16 +314,16 @@ class FastDecompSession:
         if response.get("id") != request_id:
             raise ToolError(
                 f"out-of-order answer: expected id {request_id}, got {response.get('id')!r}",
-                code="fastdecomp.protocol",
+                code="mashbox.protocol",
                 stdout=raw,
             )
         if response.get("token") is not None:
             self.token = response["token"]
         if not response.get("ok"):
             error = response.get("error") or {}
-            raise FastDecompError(
+            raise MashboxError(
                 error.get("message") or f"{op} failed",
-                code=error.get("code") or "fastdecomp.error",
+                code=error.get("code") or "mashbox.error",
                 candidates=error.get("candidates"),
             )
         return response.get("result")
@@ -434,3 +523,20 @@ def ensure_project(
         log_path=log_path,
         check=True,
     )
+
+
+def project_rel(sample: Path) -> str:
+    return f"artifacts/decompile/{safe_name(sample.stem)}.mbproj"
+
+
+__all__ = [
+    "DEFAULT_MAX_BYTES",
+    "DEFAULT_REQUEST_TIMEOUT",
+    "MASHBOX_OPS",
+    "MAX_LIMIT",
+    "MAX_MAX_BYTES",
+    "MashboxError",
+    "MashboxSession",
+    "ensure_project",
+    "project_rel",
+]

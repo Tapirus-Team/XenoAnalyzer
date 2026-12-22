@@ -13,7 +13,7 @@
 
 | 文件 | 谁写 | 用途 |
 |---|---|---|
-| `reports/report.md` | `xa report` | 机器生成的 §0 摘要、§1–§7 阶段结论、§8 E-xxx 证据表、§9 限制、§10 工具流 |
+| `reports/report.md` | `xa report` | 机器生成的 §0 摘要、§1–§8 阶段结论、§9 E-xxx 证据表、§10 限制、§11 工具流 |
 | `reports/analysis.md` | 分析者 | 默认详细报告；按本模板写 |
 | `reports/<topic>.md` | 分析者 | 多个专题（如 `vm-bytecode.md`、`protocol.md`）；report §0 会列出并标注“非 E-xxx 锚定” |
 | `reports/annex-<topic>.md` | 分析者 | 长表、命令日志、反汇编附录；正文只放结论和链接 |
@@ -50,10 +50,10 @@
 | 编号 | 含义 | 写法 |
 |---|---|---|
 | `E-xxx` | manifest 中的 stage artifact | `E-012` + `artifacts/...` + `sha256:<16位>` + locator |
-| `S-x` | 带外证据（外部 IDA/Ghidra/Binja、手工 dump、外部模拟器、抓包） | `S-3` + 工具/版本 + 命令 + 时间 + 输出路径；注明“非 manifest 锚定” |
+| `S-x` | 带外证据（外部反编译器/调试器、手工 dump、外部模拟器、抓包） | `S-3` + 工具/版本 + 命令 + 时间 + 输出路径；注明“非 manifest 锚定” |
 | `F-x` | 报告内的 finding | 只用于组织结论；每个 F 引用 E/S，不单独作为证据 |
 
-`E-xxx` 由 `(stage, path)` 动态排序，编号会随工作区变化。**不要硬编码 E 号**；从 `reports/report.md` §8 取当前编号。
+`E-xxx` 由 `(stage, path)` 动态排序，编号会随工作区变化。**不要硬编码 E 号**；从 `reports/report.md` §9 取当前编号。
 
 ### 3.2 locator 要精确
 
@@ -68,9 +68,9 @@
 
 ### 3.3 手工输出怎么引用
 
-手动 `xa fd decompile/xrefs` 的输出不在 manifest：
+手动 `xa query decompile ...` 的输出不在 manifest：
 
-- 需要锚定：先用 `xa fd annotate --records notes.jsonl` 写入 `artifacts/decompile/annotations.jsonl`（`decompile:annotate` 的 E-xxx），再引用该 E；`annotate` 仅 fast-decomp（x86-64 PE/ELF），PE32/Ghidra 不支持，手工输出只能记为 S-x；
+- 需要锚定：先用 `xa query decompile annotate --records notes.jsonl` 写入 `artifacts/decompile/annotations.jsonl`（`decompile:annotate` 的 E-xxx），再引用该 E；`annotate` 需要 mashbox-decomp 常驻会话，手工输出只能记为 S-x；
 - 不需要锚定：作为 `S-x`，写命令、输出路径、函数地址和关键片段；
 - 不要把手工结论写成 `E-xxx`，也不要给手写报告编 E 号。
 
@@ -171,14 +171,14 @@
 | 节表/导入 | `<sections/imports 概况；E-xxx>` |
 | 保护候选 | `<name (confidence); evidence>` |
 | 运行环境 | `<OS/build/VM/隔离/无网络>` |
-| 工具版本 | `<xa/fast-decomp/IDA/Ghidra/...>` |
+| 工具版本 | `<xa/mashbox-decomp/IDA/...>` |
 | 执行策略 | `<未执行原始样本；仅 emu/devirt verify>` |
 
 ## 3. 分析路径与证据索引
 
 - `pipeline`：`profile=<...>`，`stopped_at=<...>`，`next=<...>`。
 - 已跑阶段：<stage: gate 表>。
-- 引用的 E-xxx：<只列正文实际引用的；完整表见 `reports/report.md` §8>。
+- 引用的 E-xxx：<只列正文实际引用的；完整表见 `reports/report.md` §9>。
 - 带外证据 S-x：<工具/命令/输出路径>。
 - 手写报告/附件：<`reports/...`>。
 - 未跑/失败：<stage + 原因>。
@@ -191,7 +191,7 @@
 
 - dump：<路径、hash、格式/架构、是否可加载>。
 - OEP/IAT：<OEP 是否在可执行节；IAT 是否可解析；证据>。
-- 验证：<`xa fd` 打开 dump 的结果；关键函数可反编译>。
+- 验证：<`xa query decompile` 打开 dump 的结果；关键函数可反编译>。
 - 限制：<残余保护、IAT 未修、OEP 不确定、未运行>。
 
 ## 5. 虚拟化/反混淆
@@ -315,7 +315,7 @@
 | YARA | 目标命中 / baseline 数 | `<...>` | `<E-xxx>` |
 | 保护 | dump hash / OEP / IAT | `<...>` | `<E-xxx>` |
 
-`report.md` 默认最多只带 8 个函数体；手动 `xa fd decompile` 的输出不会进 inventory。只有 8 个函数体时写“基线摘要”，不要写成完整分析。
+`report.md` 默认最多只带 8 个函数体；手动 `xa query decompile decompile` 的输出不会进 inventory。只有 8 个函数体时写“基线摘要”，不要写成完整分析。
 
 停止条件：问题已回答、主要替代解释已排除、继续搜索收益低于成本；未达到就把具体 NEXT 写到 §13，不要用“待办”藏在正文。
 
@@ -327,7 +327,7 @@
 
 必须列：未跑的 stage、截断的 listing、未解析的调用、空 baseline、未执行的动态验证、版本不确定性。
 
-沙箱、PCAP、内存镜像、IDA/Ghidra/Binja 结果等没有 XenoAnalyzer stage 产物时，放 S-x 附录并标 out-of-band；不要设为必填，也不要写成 stage pass。
+沙箱、PCAP、内存镜像、外部反编译器/调试器结果等没有 XenoAnalyzer stage 产物时，放 S-x 附录并标 out-of-band；不要设为必填，也不要写成 stage pass。
 
 ## 13. 建议与下一步
 
@@ -352,7 +352,7 @@
 ```powershell
 # 只列实际跑过的命令；不要复制未执行命令
 uv run xa status --ws <ws> --json
-uv run xa fd decompile --ws <ws> --param function=<addr> --json
+uv run xa query decompile decompile --ws <ws> --param function=<addr> --json
 ```
 
 ### B. E/S 索引
@@ -401,7 +401,7 @@ uv run xa fd decompile --ws <ws> --param function=<addr> --json
 
 - [ ] 第一段直接回答用户问题，并写明样本 hash/版本/范围。
 - [ ] 每条结论有 E-xxx/S-x + 精确 locator，或明确标 `INFERRED`。
-- [ ] 没有给手写结论编 E 号；手工输出用 annotate（仅 fast-decomp）或 S-x。
+- [ ] 没有给手写结论编 E 号；手工输出用 annotate（mashbox-decomp）或 S-x。
 - [ ] 没有把 imports/strings 写成“已调用/已具备”。
 - [ ] `truncated` / `unresolved` / `NOT_RUN` / 空 baseline 已披露。
 - [ ] §12 覆盖度已填：反编译 N/M、annotate 数、emu run-id/stop_reason、TVM truncated/unresolved、YARA baseline。

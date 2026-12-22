@@ -415,10 +415,56 @@ def _drop_candidate(ws: Workspace, candidate: dict) -> None:
     shutil.rmtree(path, ignore_errors=True)
 
 
+def _registry(tc: Toolchain):
+    reg = getattr(tc, "registry", None)
+    if reg is not None:
+        return reg
+    from .registry import builtin_registry
+
+    return builtin_registry()
+
+
+def _backend_specs(tc: Toolchain):
+    return _registry(tc).backends("emulate")
+
+
+def _emulate_facts(
+    ws: Workspace | None,
+    tc: Toolchain,
+    *,
+    engine: str,
+    mode: str,
+    bits: int | None,
+) -> dict:
+    return {
+        "engine": engine,
+        "mode": mode,
+        "bits": bits,
+        "pe_bits": _pe_target(ws) if ws is not None and mode == "pe" else None,
+        "xaemu_ready": _xaemu_ready(tc),
+        "emu_pe": bool(tc.features.get("emu_pe")),
+        "unicorn": _unicorn_available(),
+    }
+
+
+def _backend_available(spec, tc: Toolchain, *, mode: str) -> bool:
+    if spec.name == "unicorn":
+        return _unicorn_available()
+    if spec.name == "xa-emu":
+        if not _xaemu_ready(tc):
+            return False
+        if mode == "pe":
+            return bool(tc.features.get("emu_pe"))
+        return True
+    if spec.feature is not None:
+        return bool(tc.features.get(spec.feature))
+    return True
+
+
 def _pick_engine(ws: Workspace, tc: Toolchain, *, engine: str, mode: str, bits: int | None) -> str:
     if engine == "unicorn":
         _require_unicorn()
-        return engine
+        return "unicorn"
     if engine == "xa-emu":
         if mode == "code" and int(bits or 64) == 32:
             raise GateError(
@@ -427,17 +473,26 @@ def _pick_engine(ws: Workspace, tc: Toolchain, *, engine: str, mode: str, bits: 
                 result="not_run",
                 code="emu.arch",
             )
-        return engine
+        _require_xaemu(tc, mode)
+        if _registry(tc).backend("emulate", "xa-emu") is None:
+            raise GateError(
+                "emu.unavailable",
+                "xa-emu backend is not registered",
+                result="not_run",
+                code="emu.unavailable",
+            )
+        return "xa-emu"
+    specs = _backend_specs(tc)
+    facts = _emulate_facts(ws, tc, engine=engine, mode=mode, bits=bits)
+    for spec in specs:
+        if not spec.supports(facts):
+            continue
+        if not _backend_available(spec, tc, mode=mode):
+            continue
+        return spec.name
     if mode == "code":
-        bitness = int(bits or 64)
-        if bitness == 32:
-            if not _unicorn_available():
-                raise GateError(
-                    "emu.unicorn_missing",
-                    "32-bit code needs the unicorn backend, but unicorn is not installed",
-                    result="not_run",
-                    code="emu.unicorn_missing",
-                )
+        if int(bits or 64) == 32:
+            _require_unicorn()
             return "unicorn"
         if _xaemu_ready(tc):
             return "xa-emu"
@@ -445,14 +500,16 @@ def _pick_engine(ws: Workspace, tc: Toolchain, *, engine: str, mode: str, bits: 
         return "unicorn"
     if mode != "pe":
         return "xa-emu"
-    image_bits = _pe_target(ws)
-    if image_bits == 32:
+    pe_bits = facts.get("pe_bits")
+    if pe_bits == 32:
         _require_unicorn()
         return "unicorn"
-    if image_bits == 64 and not tc.features.get("emu_pe") and _unicorn_available():
+    if pe_bits == 64 and not _unicorn_available():
+        return "xa-emu"
+    if pe_bits is None and _unicorn_available():
         return "unicorn"
-    if image_bits is None and _unicorn_available():
-        # non-x86 PE: unicorn rejects the machine with a clean emu.arch NOT_RUN
+    if _unicorn_available():
+        _require_unicorn()
         return "unicorn"
     return "xa-emu"
 
@@ -665,6 +722,19 @@ def check_available(toolchain: Toolchain, *, engine: str = "auto", mode: str = "
     if engine == "xa-emu":
         _require_xaemu(toolchain, mode)
         return
+    specs = _backend_specs(toolchain)
+    facts = {
+        "engine": engine,
+        "mode": mode,
+        "bits": None,
+        "pe_bits": 64 if mode == "pe" else None,
+        "xaemu_ready": _xaemu_ready(toolchain),
+        "emu_pe": bool(toolchain.features.get("emu_pe")),
+        "unicorn": _unicorn_available(),
+    }
+    for spec in specs:
+        if spec.supports(facts) and _backend_available(spec, toolchain, mode=mode):
+            return
     if mode == "pe":
         if toolchain.features.get("emu_pe") or _unicorn_available():
             return

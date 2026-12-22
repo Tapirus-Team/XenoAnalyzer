@@ -25,11 +25,13 @@ def test_create_layout_and_manifest(tmp_path):
     for name in ("sample", "active", "artifacts", "reports", "logs"):
         assert (ws.root / name).is_dir()
     manifest = json.loads((ws.root / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["schema"] == 1
+    assert manifest["schema"] == 2
     assert manifest["sample"]["original_name"] == "中文 样本.exe"
     assert manifest["sample"]["workspace_path"] == "sample/_____.exe"
     assert manifest["active_sample"] == "sample/_____.exe"
     assert manifest["sample"]["sha256"] == sha256_file(sample)
+    assert manifest["plugins"] == []
+    assert manifest["harness"] == {"mode": "external", "driver": None, "last_session": None}
     assert manifest["stages"] == []
     assert manifest["next"] == []
 
@@ -52,9 +54,11 @@ def squat_workspace(root, sample, sha="0" * 64):
     (target / "manifest.json").write_text(
         json.dumps(
             {
-                "schema": 1,
+                "schema": 2,
                 "sample": {"workspace_path": "sample/other.bin", "sha256": sha, "original_path": "x"},
                 "active_sample": "sample/other.bin",
+                "plugins": [],
+                "harness": {"mode": "external", "driver": None, "last_session": None},
                 "stages": [],
                 "next": [],
             }
@@ -198,3 +202,41 @@ def test_open_rejects_unknown_schema(tmp_path):
     with pytest.raises(XaError) as exc:
         Workspace.open(ws.root)
     assert exc.value.code == "workspace.schema"
+
+
+def test_open_rejects_schema_one(tmp_path):
+    ws = Workspace.create(make_sample(tmp_path), tmp_path / "ws")
+    manifest = json.loads((ws.root / "manifest.json").read_text(encoding="utf-8"))
+    manifest["schema"] = 1
+    write_json(ws.root / "manifest.json", manifest)
+    with pytest.raises(XaError) as exc:
+        Workspace.open(ws.root)
+    assert exc.value.code == "workspace.schema"
+
+
+def test_record_stage_keeps_backend_and_metadata_persists(tmp_path):
+    from types import SimpleNamespace
+
+    ws = Workspace.create(make_sample(tmp_path), tmp_path / "ws")
+    registry = SimpleNamespace(plugins=lambda: [SimpleNamespace(name="core", version="1.0")])
+    ws.record_plugins(registry)
+    ws.set_harness_meta(mode="internal", driver="deterministic", last_session="ses-1")
+    ws.write_artifact("artifacts/note.json", b"{}")
+    record = ws.record_stage(
+        {
+            "id": "decompile:open",
+            "status": "ok",
+            "artifacts": ["artifacts/note.json"],
+            "verification": {"gate": "decompile.session", "result": "pass", "detail": ""},
+            "backend": "mashbox-decomp",
+        }
+    )
+    assert record["backend"] == "mashbox-decomp"
+    reloaded = Workspace.open(ws.root).manifest
+    assert reloaded["plugins"] == [{"name": "core", "version": "1.0"}]
+    assert reloaded["harness"] == {
+        "mode": "internal",
+        "driver": "deterministic",
+        "last_session": "ses-1",
+    }
+    assert reloaded["stages"][0]["backend"] == "mashbox-decomp"

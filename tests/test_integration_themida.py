@@ -37,9 +37,6 @@ def test_themida_unpack_and_vm_entries(tmp_path):
     assert vms is not None
     assert vms["count"] >= 0  # vms.json is a valid array; entries are entry points, not code
 
-    if facts["bits"] != 64:
-        pytest.skip("NOT_RUN (32-bit dump: fast-decomp is x86-64 only)")
-
     session, info = decompile.open(ws, toolchain=tc)
     try:
         assert info["functions"] > 0

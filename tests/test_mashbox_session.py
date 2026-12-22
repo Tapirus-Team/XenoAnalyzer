@@ -6,12 +6,13 @@ import textwrap
 import threading
 
 import pytest
-from conftest import pe_gnu_marker
+from conftest import FakeToolchain, pe_gnu_marker
 
 from xenoanalyzer import decompile
 from xenoanalyzer.errors import GateError, ToolError, XaError
-from xenoanalyzer.tools import fastdecomp
-from xenoanalyzer.tools.fastdecomp import FastDecompError, FastDecompSession
+from xenoanalyzer.registry import Registry
+from xenoanalyzer.tools import mashbox
+from xenoanalyzer.tools.mashbox import MashboxError, MashboxSession
 from xenoanalyzer.workspace import Workspace
 
 FAKE_SERVE = textwrap.dedent(
@@ -49,8 +50,8 @@ FAKE_SERVE = textwrap.dedent(
 )
 
 
-def spawn_fake(session: FastDecompSession, script):
-    """Replace process startup: run the fake server instead of fast-decomp."""
+def spawn_fake(session: MashboxSession, script):
+    """Replace process startup: run the fake server instead of mashbox-decomp."""
 
     def start(timeout=900):
         session._proc = subprocess.Popen(
@@ -79,7 +80,7 @@ def fake_session(tmp_path):
     binary.write_bytes(b"MZ fake")
     project = tmp_path / "proj"
     project.mkdir()
-    session = FastDecompSession(
+    session = MashboxSession(
         binary,
         project,
         exe=sys.executable,
@@ -118,8 +119,8 @@ def test_unknown_parameter_is_rejected(fake_session):
     assert exc.value.code == "bad-param"
 
 
-def test_error_response_becomes_fastdecomp_error(fake_session):
-    with pytest.raises(FastDecompError) as exc:
+def test_error_response_becomes_mashbox_error(fake_session):
+    with pytest.raises(MashboxError) as exc:
         fake_session.callers("main")
     assert exc.value.code == "not-found"
     assert exc.value.candidates == [{"name": "sub_1000"}]
@@ -129,7 +130,7 @@ def test_error_response_becomes_fastdecomp_error(fake_session):
 def test_non_json_stdout_is_a_protocol_error(fake_session):
     with pytest.raises(ToolError) as exc:
         fake_session.disasm("main")
-    assert exc.value.code == "fastdecomp.protocol"
+    assert exc.value.code == "mashbox.protocol"
     assert "not json" in exc.value.stdout
 
 
@@ -173,28 +174,11 @@ def test_ensure_project_runs_init_once(tmp_path, monkeypatch):
         (tmp_path / "proj" / "project.toml").write_text("x", encoding="utf-8")
         return Run()
 
-    monkeypatch.setattr(fastdecomp, "run_process", fake_run)
-    fastdecomp.ensure_project("fd.exe", "bin.exe", tmp_path / "proj")
+    monkeypatch.setattr(mashbox, "run_process", fake_run)
+    mashbox.ensure_project("mb.exe", "bin.exe", tmp_path / "proj")
     assert calls and calls[0][1:3] == ["project", "init"]
-    fastdecomp.ensure_project("fd.exe", "bin.exe", tmp_path / "proj")
+    mashbox.ensure_project("mb.exe", "bin.exe", tmp_path / "proj")
     assert len(calls) == 1
-
-
-def test_native_gate_rejects_unsupported_arch():
-    with pytest.raises(GateError) as exc:
-        decompile.require_native({"format": "PE", "arch": "x86"})
-    assert exc.value.gate == "native.arch"
-    assert exc.value.result == "not_run"
-
-
-def test_native_gate_rejects_apk():
-    with pytest.raises(GateError) as exc:
-        decompile.require_native({"format": "APK", "arch": "arm64"})
-    assert exc.value.gate == "native.format"
-
-
-def test_native_gate_accepts_x86_64_elf():
-    decompile.require_native({"format": "ELF", "arch": "x86-64"})
 
 
 def test_facts_for_reuses_matching_triage_artifact(tmp_path):
@@ -207,6 +191,23 @@ def test_facts_for_reuses_matching_triage_artifact(tmp_path):
 
 def test_project_rel_is_ascii_and_stable(tmp_path):
     ws = Workspace.create(pe_gnu_marker(), tmp_path / "ws")
-    rel = decompile.project_rel(ws.active_sample_path())
-    assert rel == "artifacts/decompile/pe-gnu-marker.fdproj"
+    rel = mashbox.project_rel(ws.active_sample_path())
+    assert rel == "artifacts/decompile/pe-gnu-marker.mbproj"
     assert rel.isascii()
+
+
+def test_backend_selection_without_tool():
+    registry = Registry.load(include_entry_points=False, include_toml=False)
+    pe_x64 = {"format": "PE", "arch": "x86-64", "bits": 64}
+    tc = FakeToolchain(features={"native_decompile": True})
+    assert decompile.backend_for(pe_x64, toolchain=tc, registry=registry) == "mashbox-decomp"
+
+    missing = FakeToolchain(features={"native_decompile": False})
+    with pytest.raises(GateError) as exc:
+        registry.select_backend("decompile", pe_x64, missing)
+    assert exc.value.code == "decompile.mashbox-decomp_unavailable"
+    assert exc.value.result == "not_run"
+
+    with pytest.raises(GateError) as exc:
+        registry.select_backend("decompile", {"format": "PE", "arch": "arm", "bits": 16}, tc)
+    assert exc.value.code == "decompile.unsupported"

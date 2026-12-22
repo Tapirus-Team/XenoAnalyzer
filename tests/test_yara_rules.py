@@ -17,7 +17,6 @@ from xenoanalyzer.workspace import Workspace
 THUNKS = thunks_exe()
 
 
-@pytest.mark.skipif(not THUNKS.is_file(), reason="upstream thunks.exe fixture missing")
 def test_validate_needs_missing_baseline_to_fail(ws, tmp_path):
     rules = tmp_path / "mz.yara"
     rules.write_text('rule XA_MZ { strings: $m = "MZ" condition: $m }\n', encoding="utf-8")
@@ -276,7 +275,7 @@ def test_code_segments_split_on_branch():
     assert len(segments[0][1]) == 6
 
 
-def test_opcode_candidates_skip_reason_without_fast_decomp(ws, monkeypatch):
+def test_opcode_candidates_skip_reason_without_decompiler(ws, monkeypatch):
     from xenoanalyzer.toolchain import Settings, Toolchain
 
     class Broken:

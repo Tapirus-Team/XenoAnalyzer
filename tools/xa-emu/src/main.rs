@@ -23,6 +23,7 @@ const MAX_ARGS: usize = 16;
 const DUMP_LIMIT: u64 = 1024 * 1024;
 const TRACE_LIMIT: usize = 2_000_000;
 const WRITE_LIMIT: usize = 100_000;
+const WRITE_LIMIT_TOTAL: usize = 5_000_000;
 const READ_LIMIT: usize = 2_000_000;
 const READ_CAPTURE: usize = 64;
 const CODE_STACK_BASE: u64 = 0x5000_0000;
@@ -381,14 +382,20 @@ fn install_hooks(engine: &mut Engine<State>, watch_regs: &[(String, Register)], 
 
     engine.add_mem_hook(MemoryHook::Write, 0, u64::MAX, |uc, _access, address, size, value| {
         let state = uc.data_mut();
-        if state.watch_writes && state.writes.len() < WRITE_LIMIT {
-            let seq = state.steps;
-            state.writes.push(WriteEntry {
-                seq,
-                address: hex(address),
-                size,
-                value,
-            });
+        if state.watch_writes && state.writes.len() < WRITE_LIMIT_TOTAL {
+            // Stack churn fills WRITE_LIMIT fast and would hide image writes
+            // (section decryption), so stack writes stay capped and the rest do not.
+            let on_stack = address >= vmp_unpack::arch::BIT64.stack_base
+                && address < vmp_unpack::arch::BIT64.stack_base + vmp_unpack::arch::BIT64.stack_size;
+            if !on_stack || state.writes.len() < WRITE_LIMIT {
+                let seq = state.steps;
+                state.writes.push(WriteEntry {
+                    seq,
+                    address: hex(address),
+                    size,
+                    value,
+                });
+            }
         }
         Ok(true)
     });

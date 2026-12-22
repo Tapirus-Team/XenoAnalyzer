@@ -5,6 +5,7 @@ from __future__ import annotations
 import sysconfig
 import zipfile
 from pathlib import Path
+from typing import Any
 
 from . import __version__
 from . import strings as strings_mod
@@ -16,8 +17,18 @@ from .workspace import Workspace
 
 FORMAT_PE = "PE"
 FORMAT_ELF = "ELF"
+FORMAT_MACHO = "Mach-O"
 FORMAT_APK = "APK"
 FORMAT_UNKNOWN = "unknown"
+
+MACHO_MAGICS = (
+    b"\xfe\xed\xfa\xce",
+    b"\xfe\xed\xfa\xcf",
+    b"\xce\xfa\xed\xfe",
+    b"\xcf\xfa\xed\xfe",
+    b"\xca\xfe\xba\xbe",
+    b"\xbe\xba\xfe\xca",
+)
 
 
 def _protector_rules() -> Path:
@@ -33,13 +44,13 @@ PROTECTOR_RULES = _protector_rules()
 PE_MACHINES = {
     0x8664: ("x86-64", 64),
     0x014C: ("x86", 32),
-    0xAA64: ("arm64", 64),
+    0xAA64: ("aarch64", 64),
     0x01C4: ("arm", 32),
 }
 ELF_MACHINES = {
     62: ("x86-64", 64),
     3: ("x86", 32),
-    183: ("arm64", 64),
+    183: ("aarch64", 64),
     40: ("arm", 32),
 }
 
@@ -95,10 +106,12 @@ def analyze(path: str | Path, *, string_sample: list[str] | None = None) -> dict
         _parse_pe(p, result)
     elif fmt == FORMAT_ELF:
         _parse_elf(p, result)
+    elif fmt == FORMAT_MACHO:
+        _parse_macho(p, result)
     elif fmt == FORMAT_APK:
         result["parse_ok"] = _parse_apk(p, result)
 
-    if result["format"] in (FORMAT_PE, FORMAT_ELF) and result["parse_ok"]:
+    if result["format"] in (FORMAT_PE, FORMAT_ELF, FORMAT_MACHO) and result["parse_ok"]:
         text = string_sample if string_sample is not None else _string_text(p)
         result["candidates"] = detect_protectors(result, text)
         _merge_yara(result, p)
@@ -129,6 +142,15 @@ def sniff_format(path: Path) -> str:
         return FORMAT_ELF
     if head[:4] == b"PK\x03\x04":
         return FORMAT_APK if _looks_like_apk(path) else FORMAT_UNKNOWN
+    magic4 = head[:4]
+    if magic4 in MACHO_MAGICS:
+        if magic4 == b"\xca\xfe\xba\xbe":
+            if len(head) >= 8:
+                nfat = int.from_bytes(head[4:8], "big")
+                if 1 <= nfat <= 16:
+                    return FORMAT_MACHO
+        else:
+            return FORMAT_MACHO
     return FORMAT_UNKNOWN
 
 
@@ -306,6 +328,95 @@ def _parse_elf(path: Path, result: dict) -> None:
         pass
     result["imports"] = {"count": imports_count, "libraries": []}
     result["entry_in_exec"] = entry_in_executable(result)
+
+
+_MACHO_ARCH = {
+    "X86_64": "x86-64",
+    "X86": "x86",
+    "ARM64": "aarch64",
+    "ARM64E": "aarch64",
+    "ARM": "arm",
+}
+
+
+def _parse_macho(path: Path, result: dict) -> None:
+    lief = _lief()
+    if lief is None:
+        result["parse_error"] = "lief is not installed"
+        return
+    try:
+        parsed = lief.MachO.parse(str(path))
+    except Exception as exc:  # noqa: BLE001 - malformed samples are expected
+        result["parse_error"] = f"{type(exc).__name__}: {exc}"
+        return
+    if parsed is None:
+        result["parse_error"] = "lief could not parse the Mach-O"
+        return
+    binary = parsed
+    try:
+        size = int(getattr(parsed, "size", 0) or 0)
+        if hasattr(parsed, "at") and size > 0:
+            binary = parsed.at(0)
+    except Exception:  # noqa: BLE001 - fall back to the parsed object
+        binary = parsed
+    if binary is None or not hasattr(binary, "header"):
+        result["parse_error"] = "lief could not parse the Mach-O"
+        return
+    header = binary.header
+    cpu = getattr(header, "cpu_type", None)
+    cpu_name = getattr(cpu, "name", str(cpu).split(".")[-1])
+    arch = _MACHO_ARCH.get(str(cpu_name).upper(), "unknown")
+    bits = 64 if (arch in ("aarch64", "x86-64") or bool(getattr(header, "is_64bit", False))) else 32
+    entry = None
+    try:
+        if bool(getattr(binary, "has_entrypoint", False)):
+            entry = f"0x{int(binary.entrypoint):016x}"
+    except Exception:  # noqa: BLE001 - entry is optional data
+        entry = None
+    image_base = None
+    try:
+        image_base = f"0x{int(binary.imagebase):016x}"
+    except Exception:  # noqa: BLE001
+        image_base = None
+    result.update(
+        {
+            "arch": arch,
+            "bits": bits,
+            "entry": entry,
+            "entry_rva": entry,
+            "image_base": image_base,
+            "parse_ok": True,
+        }
+    )
+    sections = []
+    try:
+        raw_sections = list(binary.sections)
+    except Exception:  # noqa: BLE001
+        raw_sections = []
+    for section in raw_sections:
+        try:
+            entropy = round(float(getattr(section, "entropy", 0.0) or 0.0), 4)
+        except Exception:  # noqa: BLE001
+            entropy = 0.0
+        name = str(getattr(section, "name", ""))
+        segment = str(getattr(section, "segment_name", ""))
+        exec_flag = segment == "__TEXT" and name in ("__text", "__stubs", "__stub_helper")
+        if not raw_sections:
+            exec_flag = False
+        sections.append(
+            {
+                "name": name,
+                "va": f"0x{int(getattr(section, 'virtual_address', 0) or 0):08x}",
+                "vsize": int(getattr(section, "size", 0) or 0),
+                "raw_size": int(getattr(section, "size", 0) or 0),
+                "raw_offset": int(getattr(section, "offset", 0) or 0),
+                "entropy": entropy,
+                "exec": bool(exec_flag),
+                "rwx": False,
+            }
+        )
+    result["sections"] = sections
+    result["entry_in_exec"] = any(section["exec"] for section in sections)
 
 
 def entry_in_executable(parsed: dict) -> bool:
@@ -494,7 +605,7 @@ def choose_route(parsed: dict, candidates: list[dict]) -> tuple[str, str | None]
     fmt = parsed.get("format")
     if fmt == FORMAT_APK:
         return "apk", "APK: dex-only analysis; native .so handed off to a native toolchain"
-    if fmt not in (FORMAT_PE, FORMAT_ELF):
+    if fmt not in (FORMAT_PE, FORMAT_ELF, FORMAT_MACHO):
         return "unknown", "unrecognised container: strings/YARA only"
 
     high = {c["name"] for c in candidates if c.get("confidence") == "high"}
@@ -533,12 +644,15 @@ def choose_route(parsed: dict, candidates: list[dict]) -> tuple[str, str | None]
         )
     if parsed.get("arch") == "x86-64":
         return "native-x64", None
-    if parsed.get("format") == FORMAT_PE and parsed.get("arch") == "x86":
-        return "native-other", "PE32: `xa fd` decompiles it with the ghidra backend"
+    if parsed.get("arch") == "aarch64":
+        return "native-arm64", None
+    if parsed.get("format") in (FORMAT_PE, FORMAT_ELF) and parsed.get("arch") == "x86":
+        return "native-x86", None
     return (
         "native-other",
-        f"arch {parsed.get('arch')} is outside the bundled backends "
-        "(fast-decomp x86-64, ghidra PE32); hand off to an external native toolchain",
+        f"arch {parsed.get('arch')} is outside the bundled backend "
+        "(mashbox-decomp x86-64/x86/aarch64 PE/ELF/Mach-O); "
+        "hand off to an external native toolchain",
     )
 
 

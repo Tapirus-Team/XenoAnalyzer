@@ -87,7 +87,12 @@ def scan(ws: Workspace, *, toolchain: Toolchain | None = None, timeout: int = tv
     sample = ws.active_sample_path()
     facts = triage.facts_for(ws, sample)
     if facts.get("format") != "PE":
-        raise GateError("devirt.format", f"TVM samples are PE (got {facts.get('format')})", code="devirt.format")
+        raise GateError(
+            "devirt.format",
+            f"TVM samples are PE (got {facts.get('format')})",
+            result="not_run",
+            code="devirt.format",
+        )
     log = ws.log_path(STAGE_DEVIRT_SCAN)
     run = tvm.run_bridge(tc.settings, ["scan", str(sample)], timeout=timeout, log_path=log)
     payload = _parse_bridge(run, "scan")
@@ -143,10 +148,20 @@ def run(
         scan_result = scan(ws, toolchain=tc)
         scan_payload = scan_result["scan"]
     if scan_payload.get("tvm0") is None:
-        raise GateError("devirt.no_tvm0", "no .tvm0 section; nothing to devirtualize", code="devirt.no_tvm0")
+        raise GateError(
+            "devirt.no_tvm0",
+            "no .tvm0 section; nothing to devirtualize",
+            result="not_run",
+            code="devirt.no_tvm0",
+        )
     roots = scan_payload.get("roots") or []
     if not roots:
-        raise GateError("devirt.no_roots", "the scan found no VM roots", code="devirt.no_roots")
+        raise GateError(
+            "devirt.no_roots",
+            "the scan found no VM roots",
+            result="not_run",
+            code="devirt.no_roots",
+        )
 
     sample = ws.active_sample_path()
     listings = ws.artifact_path(LISTINGS_DIR)

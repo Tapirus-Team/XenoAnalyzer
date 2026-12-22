@@ -165,9 +165,19 @@ def test_diff_with_an_early_stop_is_inconclusive(ws, toolchain):
 def test_cli_emu_exit_codes(ws):
     from xenoanalyzer.cli import main
 
-    base = ["emu", "run", "--ws", str(ws.root), "--mode", "code", "--base", "0x1000"]
-    assert main(base + ["--code", str(FIXTURES / "mov_rax_42.bin")]) == 0
-    assert main(base + ["--code", str(FIXTURES / "ud2.bin")]) == 3
+    base = [
+        "query",
+        "emu",
+        "run",
+        "--ws",
+        str(ws.root),
+        "--param",
+        "mode=code",
+        "--param",
+        "base=0x1000",
+    ]
+    assert main(base + ["--param", f"code={FIXTURES / 'mov_rax_42.bin'}"]) == 0
+    assert main(base + ["--param", f"code={FIXTURES / 'ud2.bin'}"]) == 3
 
 
 def test_diff_compares_stack_when_asked(ws, toolchain):

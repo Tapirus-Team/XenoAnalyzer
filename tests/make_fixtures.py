@@ -5,14 +5,11 @@ Run directly: ``python tests/make_fixtures.py``.
 
 from __future__ import annotations
 
-import shutil
 import struct
 import sys
 from pathlib import Path
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
-REPO = Path(__file__).resolve().parents[1]
-PE_GNU = REPO / "3rdparty" / "fast-decomp" / "crates" / "fd-image" / "tests" / "fixtures" / "pe-gnu.exe"
 
 MOV_RAX_42 = bytes.fromhex("48C7C02A000000C3")
 MOV_EAX_42 = bytes.fromhex("B82A000000C3")
@@ -101,6 +98,80 @@ def build_pe32(entry: bytes = PE32_ENTRY, import_name: str = "NtClose") -> bytes
     return bytes(buf)
 
 
+def build_pe64() -> bytes:
+    """Minimal PE32+ with eight sections, entry code in .text and a .reloc section."""
+    section_names = (
+        b".text\0\0\0",
+        b".data\0\0\0",
+        b".rdata\0\0",
+        b".pdata\0\0",
+        b".xdata\0\0",
+        b".idata\0\0",
+        b".reloc\0\0",
+        b".bss\0\0\0\0",
+    )
+    header_size = 0x400
+    raw_size = 0x200
+    size = header_size + raw_size * len(section_names)
+    buf = bytearray(size)
+    buf[0:2] = b"MZ"
+    struct.pack_into("<I", buf, 0x3C, 0x40)
+    buf[0x40:0x44] = b"PE\0\0"
+    struct.pack_into("<HHIIIHH", buf, 0x44, 0x8664, len(section_names), 0, 0, 0, 0xF0, 0x0022)
+    oh = bytearray(0xF0)
+    struct.pack_into("<H", oh, 0x00, 0x20B)
+    oh[0x02], oh[0x03] = 6, 0
+    struct.pack_into("<I", oh, 0x04, raw_size)
+    struct.pack_into("<I", oh, 0x08, raw_size * (len(section_names) - 1))
+    struct.pack_into("<I", oh, 0x10, 0x1000)
+    struct.pack_into("<I", oh, 0x14, 0x1000)
+    struct.pack_into("<Q", oh, 0x18, 0x140000000)
+    struct.pack_into("<I", oh, 0x20, 0x1000)
+    struct.pack_into("<I", oh, 0x24, raw_size)
+    struct.pack_into("<HHHHHH", oh, 0x28, 6, 0, 0, 0, 6, 0)
+    struct.pack_into("<I", oh, 0x38, 0x1000 * (len(section_names) + 1))
+    struct.pack_into("<I", oh, 0x3C, header_size)
+    struct.pack_into("<H", oh, 0x44, 3)
+    struct.pack_into("<I", oh, 0x48, 0x100000)
+    struct.pack_into("<I", oh, 0x50, 0x1000)
+    struct.pack_into("<I", oh, 0x58, 0x100000)
+    struct.pack_into("<I", oh, 0x60, 0x1000)
+    struct.pack_into("<I", oh, 0x6C, 16)
+    buf[0x58:0x58 + 0xF0] = oh
+    table = 0x58 + 0xF0
+    characteristics = (
+        0x60000020,
+        0xC0000040,
+        0x40000040,
+        0x40000040,
+        0x40000040,
+        0xC0000040,
+        0x42000040,
+        0xC0000080,
+    )
+    for index, (name, flags) in enumerate(zip(section_names, characteristics)):
+        va = 0x1000 * (index + 1)
+        raw = header_size + raw_size * index
+        struct.pack_into(
+            "<8sIIIIIIHHI",
+            buf,
+            table + 40 * index,
+            name,
+            raw_size,
+            va,
+            raw_size,
+            raw,
+            0,
+            0,
+            0,
+            0,
+            flags,
+        )
+    entry = bytes.fromhex("4883EC2831C04883C428C3")
+    buf[header_size:header_size + len(entry)] = entry
+    return bytes(buf)
+
+
 def main() -> int:
     FIXTURES.mkdir(parents=True, exist_ok=True)
     (FIXTURES / "mov_rax_42.bin").write_bytes(MOV_RAX_42)
@@ -137,17 +208,12 @@ def main() -> int:
         build_pe32(PE32_MULTI_ENTRY, import_name="MysteryApi")
     )
 
-    if not PE_GNU.is_file():
-        print(f"missing upstream fixture: {PE_GNU}", file=sys.stderr)
-        return 1
+    data = build_pe64()
     marker_exe = FIXTURES / "pe-gnu-marker.exe"
-    shutil.copyfile(PE_GNU, marker_exe)
-    with open(marker_exe, "ab") as fh:
-        fh.write(MARKER)
+    marker_exe.write_bytes(data + MARKER)
 
     # Section-name variants: replace the 8-byte ".reloc" name in place so the
     # file stays a valid PE while triage sees the protector section.
-    data = PE_GNU.read_bytes()
     for name, replacement in (("fake_pe_vmp0.exe", b".vmp0"), ("fake_pe_tvm0.exe", b".tvm0")):
         patched = data.replace(b".reloc\0\0", replacement + b"\0\0")
         if patched == data:

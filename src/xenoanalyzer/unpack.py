@@ -21,18 +21,44 @@ FEATURES = {"vmp": "pe_unpack_vmp", "themida": "pe_unpack_themida"}
 
 
 # -- dispatch ------------------------------------------------------------
+def _registry(toolchain: Toolchain):
+    reg = getattr(toolchain, "registry", None)
+    if reg is not None:
+        return reg
+    from .registry import builtin_registry
+
+    return builtin_registry()
+
+
+def _backend(toolchain: Toolchain, name: str):
+    for spec in _registry(toolchain).backends("unpack"):
+        if spec.name == name:
+            return spec
+    return None
+
+
 def resolve_tool(facts: dict, requested: str, toolchain: Toolchain) -> str:
     """Pick the unpacker for this sample; never bypass the triage route."""
-    if requested not in ("auto", "vmp", "themida"):
-        raise XaError(f"unknown unpack tool: {requested!r}", code="bad-param")
-    if facts.get("format") != triage.FORMAT_PE:
-        raise GateError(
-            "unpack.format",
-            f"the bundled unpackers handle PE only (got {facts.get('format')})",
-            result="not_run",
-            code="unpack.format",
-        )
-    if requested == "auto":
+    if requested != "auto":
+        spec = _backend(toolchain, requested)
+        if spec is None:
+            raise XaError(f"unknown unpack tool: {requested!r}", code="unpack.unknown_tool")
+        if facts.get("format") != triage.FORMAT_PE:
+            raise GateError(
+                "unpack.format",
+                f"the bundled unpackers handle PE only (got {facts.get('format')})",
+                result="not_run",
+                code="unpack.format",
+            )
+        chosen = requested
+    else:
+        if facts.get("format") != triage.FORMAT_PE:
+            raise GateError(
+                "unpack.format",
+                f"the bundled unpackers handle PE only (got {facts.get('format')})",
+                result="not_run",
+                code="unpack.format",
+            )
         route = facts.get("recommended_route")
         if route == "vmp":
             chosen = "vmp"
@@ -52,7 +78,7 @@ def resolve_tool(facts: dict, requested: str, toolchain: Toolchain) -> str:
                 result="not_run",
                 code="unpack.ambiguous",
             )
-        elif route == "native-x64":
+        elif route in ("native-x64", "native-x86"):
             raise GateError(
                 "unpack.not_needed",
                 "triage found no protector; decompile directly",
@@ -66,11 +92,13 @@ def resolve_tool(facts: dict, requested: str, toolchain: Toolchain) -> str:
                 result="not_run",
                 code="unpack.unsupported",
             )
-    else:
-        chosen = requested
+        spec = _backend(toolchain, chosen)
+        if spec is None:
+            raise XaError(f"unknown unpack tool: {chosen!r}", code="unpack.unknown_tool")
 
-    feature = FEATURES[chosen]
-    if not toolchain.features.get(feature, False):
+    toolchain.probe()
+    feature = spec.feature
+    if feature and not toolchain.features.get(feature, False):
         raise GateError(
             f"unpack.{chosen}_unavailable",
             f"feature {feature} unavailable (tool or catalog missing)",
@@ -161,17 +189,62 @@ def unpack(
     facts = triage.facts_for(ws, sample)
     chosen = resolve_tool(facts, tool, tc)
     timeout = timeout or tc.settings.unpack_timeout_sec
+    spec = _backend(tc, chosen)
+    if spec is None or not callable(spec.handler):
+        raise XaError(f"unknown unpack tool: {chosen!r}", code="unpack.unknown_tool")
+    return spec.handler(
+        ws,
+        sample,
+        facts,
+        tc,
+        trace=trace,
+        license_file=license_file,
+        timeout=timeout,
+        started=started,
+    )
 
-    if chosen == "vmp":
-        return _unpack_vmp(ws, sample, facts, tc, trace=trace, timeout=timeout, started=started)
+
+def run_vmp_backend(
+    ws: Workspace,
+    sample: Path,
+    facts: dict,
+    tc: Toolchain,
+    *,
+    trace: bool = False,
+    license_file: str | Path | None = None,
+    timeout: int | None = None,
+    started: float | None = None,
+) -> dict:
+    return _unpack_vmp(
+        ws,
+        sample,
+        facts,
+        tc,
+        trace=trace,
+        timeout=timeout or tc.settings.unpack_timeout_sec,
+        started=started if started is not None else time.monotonic(),
+    )
+
+
+def run_themida_backend(
+    ws: Workspace,
+    sample: Path,
+    facts: dict,
+    tc: Toolchain,
+    *,
+    trace: bool = False,
+    license_file: str | Path | None = None,
+    timeout: int | None = None,
+    started: float | None = None,
+) -> dict:
     return _unpack_themida(
         ws,
         sample,
         facts,
         tc,
         license_file=license_file,
-        timeout=timeout,
-        started=started,
+        timeout=timeout or tc.settings.unpack_timeout_sec,
+        started=started if started is not None else time.monotonic(),
     )
 
 

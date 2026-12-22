@@ -25,6 +25,8 @@ NEEDED = (
     "pe32-unknown-tail.exe",
     "pe32-unknown-slot.exe",
     "pe32-unknown-multi.exe",
+    "push_pop_rax.bin",
+    "xor_rax.bin",
 )
 
 
@@ -42,17 +44,8 @@ def pe_gnu_marker() -> Path:
 
 
 def thunks_exe() -> Path:
-    """Upstream fast-decomp fixture used as a clean YARA baseline."""
-    return (
-        Path(__file__).resolve().parents[1]
-        / "3rdparty"
-        / "fast-decomp"
-        / "crates"
-        / "fd-discover"
-        / "tests"
-        / "fixtures"
-        / "thunks.exe"
-    )
+    """Clean generated PE fixture used as a YARA baseline."""
+    return FIXTURES / "pe32-synthetic.exe"
 
 
 def fake_pe(name: str) -> Path:
@@ -60,7 +53,13 @@ def fake_pe(name: str) -> Path:
 
 
 def write_manifest(path: Path, stages: list[dict]) -> Path:
-    manifest = {"schema": 1, "stages": stages, "sample": {"sha256": "0" * 64}}
+    manifest = {
+        "schema": 2,
+        "plugins": [],
+        "harness": {"mode": "external", "driver": None, "last_session": None},
+        "stages": stages,
+        "sample": {"sha256": "0" * 64},
+    }
     (path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     return path
 
@@ -76,8 +75,13 @@ class FakeToolchain:
             "pe_unpack_themida": True,
             "native_decompile": True,
             "emu_pe": True,
+            "emu_unicorn": True,
             "tvm_devirt": True,
             "android": True,
+            "apk_audit_droidsaw": True,
+            "apk_audit_apkparser": True,
+            "apk_audit": True,
+            "capabilities": True,
             "yara": True,
         }
         self.settings = settings or SimpleNamespace(
@@ -88,8 +92,16 @@ class FakeToolchain:
             tvm_root=None,
             tvm_msvc_bin=None,
             repo=None,
+            capa=None,
+            capa_rules=None,
+            capa_sigs=None,
+            mashbox_decomp=None,
+            droidsaw=None,
+            apkparser=None,
         )
         self.exe = exe
+        self.tools = {}
+        self.registry = None
 
     def probe(self, force: bool = False) -> dict:
         return {}

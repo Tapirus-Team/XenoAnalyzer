@@ -26,20 +26,30 @@ SKILL_PREFIX = "xenoanalyzer"
 LEGACY_PREFIXES = ("xanalyzer", "xenoanalyzer-")
 _NAME_RE = re.compile(r"(?m)^name:\s*(\S+)\s*$")
 TOOLS = (
-    ("fast-decomp.exe", True),
+    ("mashbox-decomp.exe", True),
     ("xa-emu.exe", True),
     ("rust_ASC.exe", False),
     ("vmp-unpack.exe", False),
     ("unthemidator.exe", False),
+    ("apkparser.exe", False),
+    ("capa_cli.exe", False),
+    ("droidsaw.exe", False),
 )
-TOOL_DATA = ("catalog.json", "catalog_32.json", "modules", "vmp-unpack")
-TOOLS_BUNDLE_FILE = "xenoanalyzer-tools-win64.zip"
-# The bundle was renamed, so the URL follows main; TOOLS_BUNDLE_SHA256 pins the content.
+TOOL_DATA = (
+    "catalog.json",
+    "catalog_32.json",
+    "modules",
+    "vmp-unpack",
+    "capa-rules",
+    "flirt-sigs",
+)
+TOOLS_BUNDLE_TAG = "v0.1.0"
+TOOLS_BUNDLE_FILE = "xenoanalyzer-tools-win64-complete.zip"
 TOOLS_BUNDLE_URL = (
-    "https://raw.githubusercontent.com/Tapirus-Team/XenoAnalyzer/"
-    f"main/vendor/{TOOLS_BUNDLE_FILE}"
+    "https://github.com/Tapirus-Team/XenoAnalyzer/releases/download/"
+    f"{TOOLS_BUNDLE_TAG}/{TOOLS_BUNDLE_FILE}"
 )
-TOOLS_BUNDLE_SHA256 = "e178e41b0607c3881d40eb4a6fc1ea5434a0be5b91baf8347658d2f673f6fffe"
+TOOLS_BUNDLE_SHA256 = "fc0b0cb76f76d31ccd2991c43e1e28fc7967f44a8edbe9c968f88c6295be4a50"
 TVM_PYTHON = "3.13"
 TVM_LLVMLITE_PIN = "llvmlite==0.50.0"
 TVM_EXTRA = ("z3-solver",)
@@ -117,7 +127,7 @@ def install_mcp(
         "dry_run": dry_run,
         "backup": str(backup) if backup else None,
         "other_servers": others,
-        "redundant": [name for name in others if name in {"fast-decomp", "rust_ASC"}],
+        "redundant": [name for name in others if name in {"rust_ASC"}],
         "warning": warning,
         "entry": entry,
         "merged": document,
@@ -167,10 +177,10 @@ def _source_root(source: Path) -> Path:
     source = Path(source).expanduser()
     if (source / "bin").is_dir():
         return source
-    if source.name == "bin" and (source / "fast-decomp.exe").is_file():
+    if source.name == "bin" and (source / "mashbox-decomp.exe").is_file():
         return source.parent
     raise XaError(
-        f"tools not found: {source / 'bin'} or {source / 'fast-decomp.exe'}",
+        f"tools not found: {source / 'bin'} or {source / 'mashbox-decomp.exe'}",
         code="install.tools",
     )
 
@@ -294,38 +304,6 @@ def _tvm_plan(
     if force:
         return True, False, []
     return False, False, [tvm_dest]
-
-
-def install_ghidra(repo: Path, *, check: bool = False) -> dict[str, Any]:
-    """Download Ghidra and Temurin 21 into ``repo/tools`` when missing."""
-    from .tools import ghidra
-
-    repo = Path(repo).expanduser()
-    local = repo / ghidra.LOCAL_REL
-    java = repo / ghidra.JDK_REL / "bin" / ghidra.JAVA_NAME
-    present = ghidra.launcher(local).is_file()
-    if check:
-        return {
-            "ok": present,
-            "repo": str(repo),
-            "ghidra": str(local),
-            "ghidra_present": present,
-            "version": ghidra.version(local) if present else "",
-            "java": str(java),
-            "java_present": java.is_file(),
-        }
-    try:
-        installed = ghidra.install(repo)
-        java_exe = ghidra.install_java(repo)
-    except XaError as exc:
-        raise XaError(f"ghidra install failed: {exc.message}", code="install.ghidra") from exc
-    return {
-        "ok": True,
-        "repo": str(repo),
-        "ghidra": str(installed),
-        "version": ghidra.version(installed),
-        "java": str(java_exe),
-    }
 
 
 def install_tools(

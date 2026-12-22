@@ -44,7 +44,7 @@ uv run xa report --ws $ws
 | `artifacts/yara/validation.json` | `yara.validate`：命中目标且 baseline 0 命中 |
 | `reports/report.md` | `report.evidence`：所有被引用 artifact 存在且哈希一致 |
 
-退路：`decompile.session` 失败（`functions=0`）说明项目/二进制不匹配，先 `xa fd info` 确认；`native.arch` / `native.format` 表示内置反编译器不覆盖该架构/格式（PE32 已由 ghidra 后端覆盖；缺 JDK 21+ 报 `native.ghidra_java`），交给 `ida/binary-ninja` skill，`xa strings` 与 `xa yara` 仍可用。
+退路：`decompile.session` 失败（`functions=0`）说明项目/二进制不匹配，先 `xa query decompile info` 确认；`native.arch` / `native.format` 表示内置 mashbox-decomp 不覆盖该架构/格式，交给 `ida/binary-ninja` skill，`xa stage strings` 与 `xa stage yara:suggest` 仍可用。
 
 ## 2. VMP
 
@@ -57,7 +57,7 @@ uv run xa fd open --ws $ws --json
 
 `xa unpack` 在成功后把 dump 复制到 `active/`、切换 `active_sample`，并自动记一条 `triage:dump`。
 
-打包器常把原始节的 raw data 清零、把镜像放进匿名可执行节（本例即如此，完全没有 `.vmp0/.vmp1`）。这种样本的 triage 结果是 `generic-packer`（high）/ `route=unsupported`，**不是** `route=vmp`；若入口所在的匿名可执行节高熵，YARA 还会给出 `vmp`（medium）的 stripped-VM 疑点，但仅凭该疑点不自动改路由。此时用显式 `--tool vmp` 尝试。注意 `vmp-unpack` 是通用模拟脱壳器：成功条件是模拟执行进入被写过的 packed range，**不是** VMProtect 签名检查（summary 里版本也写 `unknown`），所以 dump 通过 `unpack.dump` 只表示“该工具认领了这个样本”，不等于家族已证实。实测记录：`tests/bin/YY83Fq1.exe`（11.9 MB，8 节，其中 3 个原始节 raw=0、两个匿名节、entry 0x14179fd2b，18 个导入模块）→ vmp-unpack 5s 产出 26.1 MB dump、696 条导入 / 18 模块、code entropy 4.84，`--trace` 的真实 OEP `0x140312eb8`，`triage:dump` 路由 `native-x64`，fast-decomp 打开 218,422 个函数；同一样本用 `--tool themida` 4s 失败（`themida v3: discover handler: failed to disassemble function`），未产出 dump，因此家族记为“vmp-unpack 可脱壳、归属未证实”。
+打包器常把原始节的 raw data 清零、把镜像放进匿名可执行节（本例即如此，完全没有 `.vmp0/.vmp1`）。这种样本的 triage 结果是 `generic-packer`（high）/ `route=unsupported`，**不是** `route=vmp`；若入口所在的匿名可执行节高熵，YARA 还会给出 `vmp`（medium）的 stripped-VM 疑点，但仅凭该疑点不自动改路由。此时用显式 `--tool vmp` 尝试。注意 `vmp-unpack` 是通用模拟脱壳器：成功条件是模拟执行进入被写过的 packed range，**不是** VMProtect 签名检查（summary 里版本也写 `unknown`），所以 dump 通过 `unpack.dump` 只表示“该工具认领了这个样本”，不等于家族已证实。实测记录：`tests/bin/YY83Fq1.exe`（11.9 MB，8 节，其中 3 个原始节 raw=0、两个匿名节、entry 0x14179fd2b，18 个导入模块）→ vmp-unpack 5s 产出 26.1 MB dump、696 条导入 / 18 模块、code entropy 4.84，`--trace` 的真实 OEP `0x140312eb8`，`triage:dump` 路由 `native-x64`，mashbox-decomp 打开 218,422 个函数；同一样本用 `--tool themida` 4s 失败（`themida v3: discover handler: failed to disassemble function`），未产出 dump，因此家族记为“vmp-unpack 可脱壳、归属未证实”。
 
 | 期望 artifact | 门禁通过条件 |
 | --- | --- |
@@ -67,7 +67,7 @@ uv run xa fd open --ws $ws --json
 | `artifacts/unpack/vmp/scratch/trace_*/` | 仅 `--trace`（转成 `vmp-unpack --verbose`） |
 | `artifacts/triage-dump.json` | `triage.parse`：dump 的格式/架构/路由 |
 
-退路：`--tool auto` 只会按 triage 路由分发，遇到以下情况直接拒绝，不猜：`unpack.wrong_route`（`.tvm0` 应走 `xa devirt`）、`unpack.not_needed`（路由为 `native-x64`）、`unpack.unsupported`（UPX/generic-packer/未知——此时按提示显式试 `--tool vmp`、`--tool themida`，保留能通过 `unpack.dump` 的那个）、`unpack.ambiguous`（多个高置信保护）。导入模块不在 catalog 时工具会报 `module missing from catalog <dll>`；wrapper 把样本复制到 `artifacts/unpack/vmp/input/`，按导入名把该 DLL 从样本目录或 `System32` 放到同级后重试（≤8 个，只读导出元数据，不执行）。dump 是 PE32 时 `triage:dump` 的路由为 `native-other`，`xa fd` 会自动改走 Ghidra 后端（需要 JDK 21+）；不要手工调 fast-decomp。工具失败时 stage `failed`，`error.stderr_tail` 保留末 50 行。
+退路：`--tool auto` 只会按 triage 路由分发，遇到以下情况直接拒绝，不猜：`unpack.wrong_route`（`.tvm0` 应走 `xa devirt`）、`unpack.not_needed`（路由为 `native-x64`）、`unpack.unsupported`（UPX/generic-packer/未知——此时按提示显式试 `--tool vmp`、`--tool themida`，保留能通过 `unpack.dump` 的那个）、`unpack.ambiguous`（多个高置信保护）。导入模块不在 catalog 时工具会报 `module missing from catalog <dll>`；wrapper 把样本复制到 `artifacts/unpack/vmp/input/`，按导入名把该 DLL 从样本目录或 `System32` 放到同级后重试（≤8 个，只读导出元数据，不执行）。dump 是 PE32 时 `triage:dump` 的路由为 `native-x86`，`xa stage decompile:open` 会自动选择 mashbox-decomp。工具失败时 stage `failed`，`error.stderr_tail` 保留末 50 行。
 
 ## 3. Themida / WinLicense
 
@@ -84,7 +84,7 @@ uv run xa status --ws $ws
 | `artifacts/unpack/themida/<stem>.vms.json` | 合法 JSON 数组（可为空），元素 `{trampoline_address,vm_enter_address,is_packed,engine_version}`；不合法时 gate detail 带 `vms.json:` 前缀并判失败 |
 | `artifacts/unpack/themida/summary.json` | 版本（stdout `Detected Themida version:`）、imports 数、VM entries 数、熵 |
 
-退路：WinLicense 缺 license 时失败是预期，不要反复重试；`--vm-depth` 默认 0，只脱壳时不要开深 VM 探索。`vms.json` 是 VM 入口清单，不是还原后的代码；不 devirtualize。dump 为 PE32 时同上，`xa fd` 自动走 Ghidra 后端。
+退路：WinLicense 缺 license 时失败是预期，不要反复重试；`--vm-depth` 默认 0，只脱壳时不要开深 VM 探索。`vms.json` 是 VM 入口清单，不是还原后的代码；不 devirtualize。dump 为 PE32 时同上，`xa stage decompile:open` 自动选择 mashbox-decomp。
 
 ## 4. TVM（`.tvm0`）
 
@@ -178,7 +178,7 @@ uv run xa pipeline samples\app.exe --profile tvm --verify --allow-host-exec --js
 | `xa_report` | `xa report` |
 | `xa_pipeline` | `xa pipeline` |
 
-MCP 参数名是 `ws_path`（不是 `--ws`）。`xa_fd` 的 op 受 `fastdecomp.OPS` 限制，项目检查用 `project_check`/`project_status`，没有 `check`。`xa_emu` 在 MCP 入口按 `engine`/`mode` 检查后端：`auto` 下 PE 有 xa-emu 或 unicorn 即放行，显式 `unicorn` 要求 `features.emu_unicorn`，显式 `xa-emu` 的 PE 仍要求 `features.emu_pe`。`xa_yara_scan` 默认扫描活动样本。
+MCP 参数名是 `ws_path`（不是 `--ws`）。`xa_query(domain="decompile")` 的 op 受 `mashbox.MASHBOX_OPS` 限制，项目检查用 `project_check`/`project_status`，没有 `check`。`xa_query(domain="emu")` 按 `engine`/`mode` 检查后端：`auto` 下 PE 有 xa-emu 或 unicorn 即放行，显式 `unicorn` 要求 `features.emu_unicorn`，显式 `xa-emu` 的 PE 仍要求 `features.emu_pe`。`xa_query(domain="yara", op="scan")` 默认扫描活动样本。
 
 ## 8. NOT_RUN
 
@@ -186,6 +186,6 @@ MCP 参数名是 `ws_path`（不是 `--ws`）。`xa_fd` 的 op 受 `fastdecomp.O
 
 - 缺样本：`XA_SAMPLE_VMP`、`XA_SAMPLE_THEMIDA`、`XA_SAMPLE_TVM`、`XA_SAMPLE_APK` 未设置；测试 `SKIPPED ... NOT_RUN (...)`。
 - 缺工具/能力：`features.*=false`、`xa doctor` 报 missing、`tool.<name>` / `feature.<x>` 门禁错误。
-- 未授权或前置未满足：`devirt.host_exec_denied`、`devirt.no_listings`、`unpack.wrong_route`、`native.arch`、`native.ghidra_missing`、`native.ghidra_java`。
+- 未授权或前置未满足：`devirt.host_exec_denied`、`devirt.no_listings`、`unpack.wrong_route`、`decompile.unsupported`、`decompile.mashbox-decomp_unavailable`。
 
 表现：stage `status=not_run`、`verification.result=not_run`、`detail` 写明原因；pipeline 把 `GateError` 转成这类记录。报告对应小节写 `NOT_RUN`。单条命令按各自 `ok` 决定退出码（`unpack`/`devirt`/`emu`/`yara` 失败或未达标都返回 1）；pipeline 只在实际执行的 required stage `failed` 或 `report.evidence` 失败时返回 1。

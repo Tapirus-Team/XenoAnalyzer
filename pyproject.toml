@@ -9,7 +9,7 @@ description = "XenoAnalyzer - reverse-engineering toolflow: triage, unpack, devi
 readme = "README.md"
 requires-python = ">=3.12"
 authors = [{ name = "Tapirus-Team" }]
-keywords = ["reverse-engineering", "decompiler", "malware-analysis", "ghidra", "yara"]
+keywords = ["reverse-engineering", "decompiler", "malware-analysis", "mashbox-decomp", "yara"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
@@ -47,11 +47,11 @@ where = ["src"]
 
 [tool.setuptools.data-files]
 "share/xenoanalyzer/rules" = ["rules/protectors.yara"]
-"share/xenoanalyzer/scripts/ghidra" = ["scripts/ghidra/XaDecompileParallel.java"]
 "share/xenoanalyzer/skills/xenoanalyzer" = ["skills/xenoanalyzer/SKILL.md"]
 "share/xenoanalyzer/skills/xenoanalyzer/references" = [
     "skills/xenoanalyzer/references/analysis.md",
     "skills/xenoanalyzer/references/native-decompile.md",
+    "skills/xenoanalyzer/references/capabilities.md",
     "skills/xenoanalyzer/references/apk.md",
     "skills/xenoanalyzer/references/emulation.md",
     "skills/xenoanalyzer/references/triage.md",

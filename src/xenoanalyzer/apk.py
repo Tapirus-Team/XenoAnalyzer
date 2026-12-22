@@ -100,6 +100,11 @@ def recon(ws: Workspace, *, toolchain: Toolchain | None = None, timeout: int = 6
         detail_parts.append("manifest not decoded")
     if manifest.get("error"):
         detail_parts.append(f"manifest: {manifest['error']}")
+    recon_artifacts = ["artifacts/apk/recon.json"]
+    if classes_path.is_file():
+        recon_artifacts.append("artifacts/apk/classes.txt")
+    if manifest_path.is_file():
+        recon_artifacts.append("artifacts/apk/AndroidManifest.xml")
     ws.record_stage(
         {
             "id": STAGE_APK_RECON,
@@ -114,7 +119,7 @@ def recon(ws: Workspace, *, toolchain: Toolchain | None = None, timeout: int = 6
                 f"{len(manifest.get('permissions') or [])} permissions, "
                 f"{len(inventory.get('dex') or [])} dex, {len(inventory.get('libs') or [])} .so"
             ),
-            "artifacts": ["artifacts/apk/recon.json", "artifacts/apk/classes.txt", "artifacts/apk/AndroidManifest.xml"],
+            "artifacts": recon_artifacts,
             "verification": {
                 "gate": "apk.recon",
                 "result": "pass" if ok else "fail",

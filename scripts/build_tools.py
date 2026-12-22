@@ -50,12 +50,6 @@ def copy_tool(source: Path, name: str) -> None:
     shutil.copy2(source, BIN / name)
 
 
-def build_fast_decomp() -> None:
-    work = ROOT / "3rdparty" / "fast-decomp"
-    run(["cargo", "build", "--release", "-p", "fd-cli"], work)
-    copy_tool(work / "target" / "release" / f"fast-decomp{EXE}", f"fast-decomp{EXE}")
-
-
 def build_rust_asc() -> None:
     work = ROOT / "3rdparty" / "rust_ASC"
     run(["git", "submodule", "update", "--init", "--recursive"], work)
@@ -167,6 +161,46 @@ def build_unthemidator(rebuild: bool) -> None:
             shutil.copy2(path, BIN / path.name)
 
 
+def build_capa() -> None:
+    work = ROOT / "3rdparty" / "capa-rs"
+    if not work.is_dir():
+        raise BuildError(f"capa-rs checkout missing: {work}")
+    run(["cargo", "build", "--release", "--example", "capa_cli"], work)
+    candidates = (
+        work / "target" / "release" / "examples" / f"capa_cli{EXE}",
+        work / "target" / "release" / f"capa_cli{EXE}",
+    )
+    source = next((path for path in candidates if path.is_file()), None)
+    if source is None:
+        raise BuildError(f"capa_cli{EXE} not found after build")
+    copy_tool(source, f"capa_cli{EXE}")
+
+
+def build_mashbox() -> None:
+    work = ROOT / "3rdparty" / "mashbox-decomp"
+    if not work.is_dir():
+        raise BuildError(f"mashbox-decomp checkout missing: {work}")
+    run(["cargo", "build", "--release", "-p", "fd-cli"], work)
+    copy_tool(work / "target" / "release" / f"fast-decomp{EXE}", f"mashbox-decomp{EXE}")
+
+
+def build_droidsaw() -> None:
+    work = ROOT / "3rdparty" / "droidsaw"
+    if not work.is_dir():
+        raise BuildError(f"droidsaw checkout missing: {work}")
+    install_root = ROOT / "build" / "droidsaw-install"
+    run(["cargo", "install", "--locked", "droidsaw", "--root", install_root], ROOT)
+    copy_tool(install_root / "bin" / f"droidsaw{EXE}", f"droidsaw{EXE}")
+
+
+def build_apkparser() -> None:
+    work = ROOT / "3rdparty" / "apk-parser" / "apkparser-rs"
+    if not work.is_dir():
+        raise BuildError(f"apk-parser checkout missing: {work}")
+    run(["cargo", "build", "--release"], work)
+    copy_tool(work / "target" / "release" / f"apkparser{EXE}", f"apkparser{EXE}")
+
+
 def install_yara_x() -> None:
     python = venv_python(ROOT)
     if not python.is_file():
@@ -226,11 +260,14 @@ def install_tvm_venv() -> None:
 
 
 CHECKS = (
-    ("fast-decomp", True, ["--version"]),
+    ("mashbox-decomp", True, ["--version"]),
     ("xa-emu", True, ["--version"]),
     ("rust_ASC", False, ["--help"]),
     ("vmp-unpack", False, None),
     ("unthemidator", False, ["--help"]),
+    ("capa_cli", False, ["--version"]),
+    ("droidsaw", False, ["--version"]),
+    ("apkparser", False, ["--help"]),
 )
 
 
@@ -270,13 +307,16 @@ def check_binaries() -> int:
 REBUILD = False
 
 STEPS = (
-    ("fast-decomp", True, lambda: build_fast_decomp()),
+    ("mashbox-decomp", True, lambda: build_mashbox()),
     ("xa-emu", True, lambda: build_xa_emu()),
     ("yara-x", True, lambda: install_yara_x()),
     ("rust_ASC", False, lambda: build_rust_asc()),
     ("vmp-unpack", False, lambda: build_vmp_unpack()),
     ("unthemidator", False, lambda: build_unthemidator(REBUILD)),
     ("tvm-venv", False, lambda: install_tvm_venv()),
+    ("capa", False, lambda: build_capa()),
+    ("droidsaw", False, lambda: build_droidsaw()),
+    ("apkparser", False, lambda: build_apkparser()),
 )
 
 

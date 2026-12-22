@@ -5,11 +5,11 @@
 ```powershell
 python scripts/build_tools.py                 # 构建缺失工具
 python scripts/build_tools.py --check         # 只检查已存在的二进制
-python scripts/build_tools.py --only fast-decomp,xa-emu
+python scripts/build_tools.py --only mashbox-decomp,xa-emu
 python scripts/build_tools.py --rebuild       # 强制重编 unthemidator 等
 ```
 
-`uvx` 安装的包不携带 native 工具与 TVM 运行时。默认从仓库下载固定 SHA-256 的 `vendor/xenoanalyzer-tools-win64.zip`：
+`uvx` 安装的包不携带 native 工具与 TVM 运行时。默认从 GitHub Release 下载固定 SHA-256 的 `xenoanalyzer-tools-win64-complete.zip`（含 core 工具、`capa_cli`/`droidsaw`/`apkparser`、`capa-rules`、FLIRT 签名、TVM 源码；不随仓库分发）：
 
 ```powershell
 uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install tools
@@ -18,11 +18,11 @@ uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install tools --f
 uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install tools --url <zip> --sha256 <digest>
 ```
 
-安装目标是 `Settings.repo/bin`（uvx 默认 `~/.xenoanalyzer/bin`）；`--from` 用离线 checkout/bundle，`--force` 覆盖已有文件，`--dry-run` 只打印计划。bundle 还含 `tvm-recover/` 源码，安装到 `$XA_HOME/3rdparty/tvm-recover`（已存在且有效时直接复用，`--force` 才替换），并创建 `$XA_HOME/.venvs/tvm`。bundle 由 `scripts/package_tools.py` 生成；默认 URL 跟随 `main`，内容由 `TOOLS_BUNDLE_SHA256` 固定；更新工具时发布新文件并同步该哈希。
+安装目标是 `Settings.repo/bin`（uvx 默认 `~/.xenoanalyzer/bin`）；`--from` 用离线 checkout/bundle，`--force` 覆盖已有文件，`--dry-run` 只打印计划。bundle 还含 `tvm-recover/` 源码，安装到 `$XA_HOME/3rdparty/tvm-recover`（已存在且有效时直接复用，`--force` 才替换），并创建 `$XA_HOME/.venvs/tvm`。bundle 由 `python scripts/package_tools.py` 生成到 `dist/`（默认路径，gitignored）；发布时将 `dist/xenoanalyzer-tools-win64-complete.zip` 上传为 GitHub Release 资产，`TOOLS_BUNDLE_TAG` 指定 release tag，内容由 `TOOLS_BUNDLE_SHA256` 固定；更新工具时上传新资产并同步 `TOOLS_BUNDLE_TAG`/`TOOLS_BUNDLE_SHA256`。
 
 | feature | 依赖 | 缺失后果 |
 | --- | --- | --- |
-| `native_decompile` | `bin/fast-decomp.exe` | `decompile:open` 记 NOT_RUN |
+| `native_decompile` | `bin/mashbox-decomp.exe` | `decompile:open` 记 NOT_RUN |
 | `emu_pe` | `bin/xa-emu.exe` 且 `--capabilities --json` 返回 `pe=true` | xa-emu 的 PE 模拟不可用，code 模式仍可用 |
 | `emu_unicorn` | Python 包 `unicorn` | PE32、`--bits 32` 与 xa-emu `unsupported` 回退记 NOT_RUN |
 | `pe_unpack_vmp` | `vmp-unpack.exe` 同级的 `vmp-unpack/catalog/{catalog.json,ntdll.dll}`（默认 `bin/`；源码仓库回退 `3rdparty/vmp-lazy-unpack/catalog`） | `unpack.vmp_unavailable` |
@@ -31,29 +31,20 @@ uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install tools --u
 | `android` | `bin/rust_ASC.exe` | `apk.unavailable` |
 | `yara` | Python 包 `yara-x` | `xa doctor` required 检查失败；编译阶段报 `yara_x missing` |
 
-required：`fast-decomp`、`xa-emu`、`yara-x`、Python 依赖（`lief`、`capstone`、`mcp`、`yara_x`、`unicorn`）。optional：`rust_ASC`、`vmp-unpack`、`unthemidator`、`tvm-python`；`xa doctor --strict` 时 optional 缺失也退出 1。
+required：`mashbox-decomp`、`xa-emu`、`yara-x`、Python 依赖（`lief`、`capstone`、`mcp`、`yara_x`、`unicorn`）。optional：`rust_ASC`、`vmp-unpack`、`unthemidator`、`tvm-python`、`capa`、`droidsaw`、`apkparser`；`xa doctor --strict` 时 optional 缺失也退出 1。
 
-## 1. fast-decomp
+## 1. mashbox-decomp
 
-- 构建：`cargo build --release -p fd-cli`（`3rdparty/fast-decomp/rust-toolchain.toml` 激活 1.100.0），产物复制为 `bin/fast-decomp.exe`；探测命令 `--version`。
+- 构建：`cargo build --release`（`3rdparty/mashbox-decomp`），产物 `target/release/fast-decomp.exe` 复制为 `bin/mashbox-decomp.exe`；探测命令 `--version`。
+- 定位：唯一内置原生反编译后端，覆盖 x86-64/x86/aarch64 PE/ELF 与 x86-64/aarch64 Mach-O；支持 kernel driver、AArch64/Mach-O、反混淆、切片、diff、容器审计等扩展 ops。
 - 关键参数：`project init <binary> --dir <dir>`；`serve <binary> --project <dir> [--jobs N]`，stdin/stdout 一行一个 JSON 请求，`token` 是项目变更计数。
 - 坑：
-  - 只支持 x86-64 PE/ELF；PE32 由 Ghidra 后端处理（见 1.1），其它架构（ARM64 等）在 `decompile:open` 前报 `native.arch`，交由外部原生工具链。
   - `decompile` 文本可能超过 60,000 字节，用 `max_bytes`/`offset` 翻页；`truncated` 时看 `next_offset`。
   - `likely`、`__unknown`、`goto` 是正常输出，不是错误。
-  - 大程序冷启动可达 20s+；MCP 里会话按 workspace 缓存，空闲 30 分钟后关闭，脱壳成功后旧会话失效。
-  - stdout 是协议，日志只收 stderr；项目目录用 `--dir` 指到 `artifacts/decompile/<binary>.fdproj`，已存在时不重复 `project init`。
-- 入口：`xa fd`（CLI 每次开关会话）、`xa_fd`（MCP 常驻会话）；`xa yara suggest` 需要 opcode 候选时会临时开会话取函数表。
-
-## 1.1 Ghidra（PE32 后端）
-
-- 使用：triage 为 PE32（`format=PE`、`arch=x86`）时 `xa fd` 自动分派；一次 `analyzeHeadless` 完成导入 + 分析 + 并行反编译，写 `artifacts/decompile/inventory.json`（带 `backend/threads/workers/elapsed_ms`）。项目缓存在 `artifacts/decompile/<binary>.ghidra/`，第二次起走 `-process -noanalysis`。
-- 安装发现：`XA_GHIDRA` → `GHIDRA_HOME` → `GHIDRA_INSTALL_DIR` → `config/xenoanalyzer.toml` 的 `ghidra=` → 本包 `tools/ghidra/`。环境变量命中时直接用系统安装，不下载。
-- `uvx` 环境执行 `xa install ghidra` 可预下载固定 release（`ghidra_12.1.2_PUBLIC_20260605.zip`，sha256 固定）到 `$XA_HOME/tools/ghidra`，并用 `xa install ghidra --check` 查看；无安装时，首次 PE32 反编译仍会自动下载。校验 sha256 后解包并去掉顶层目录。
-- 依赖 JDK 21+（`application.java.min=21`）：首次 PE32 反编译优先用 `JAVA_HOME/bin/java` 或 PATH 中的 `java`（主版本 ≥21），都没有时自动下载 Temurin 21 到 `$XA_HOME/tools/jdk`。显式 `xa install ghidra` 无论系统是否已有 JDK，都会把 Temurin 21 安装到该目录；运行时仍优先用系统 JDK 21+，没有才用本地 Temurin。选中的 JDK 通过 `JAVA_HOME` 和 PATH 首位注入 headless 进程。下载失败（离线）或非 Windows 时报 `native.ghidra_java`（NOT_RUN）。`xa doctor` 的 `ghidra` 条目给出 `version`、`path` 与来源；缺 JDK 时 detail 提示首次运行会下载。
-- `XaDecompileParallel.java` 随 wheel 安装到 `share/xenoanalyzer/scripts/ghidra/`；源码仓库优先用 `scripts/ghidra/`。脚本编译缓存按 JDK 大版本分目录：包级 `$XA_HOME/tools/ghidra-scripts/jdk<major>/`，每个 JDK 只编译一次且跨 workspace 复用。Ghidra 的 class 缓存按源目录哈希、不分 JDK，跨 JDK 复用会触发 `UnsupportedClassVersionError`；源文件内容未变时不重写，保留 mtime 以命中缓存。
-- 并行：`xa fd open --jobs N` 设 `ParallelDecompiler` 共享池上限；`info.workers` 是实际参与的函数级线程数，`info.elapsed_ms` 只统计反编译阶段（不含导入与分析）。
-- 限制：只答 `info/functions/decompile`；`disasm/xrefs/strings/annotate` 等返回 `ghidra.op`。
+  - 大程序冷启动可达数秒；MCP 里会话按 workspace 缓存，空闲 30 分钟后关闭，脱壳成功后旧会话失效。
+  - stdout 是协议，日志只收 stderr；项目目录用 `--dir` 指到 `artifacts/decompile/<binary>.mbproj`，已存在时不重复 `project init`。
+  - 写文件或读外部路径的参数（`extract_dir`/`header_path`/`dir`/`other`/`trace*`/`old_*`）必须落在 workspace 内，越界返回 `path.escape`。
+- 入口：`xa stage decompile:open` / `xa query decompile ...`（CLI 每次开关会话）、`xa_query(domain="decompile", ...)`（MCP 常驻会话）；`xa stage yara:suggest` 需要 opcode 候选时会临时开会话取函数表。
 
 ## 2. rust_ASC
 
@@ -167,8 +158,7 @@ required：`fast-decomp`、`xa-emu`、`yara-x`、Python 依赖（`lief`、`capst
 | --- | --- |
 | `XA_HOME` | 数据根目录（源码仓库根；uvx 安装默认 `~/.xenoanalyzer`） |
 | `XA_WORKSPACES` | workspace 根目录 |
-| `XA_FASTDECOMP` / `XA_RUST_ASC` / `XA_VMP_UNPACK` / `XA_UNTHEMIDATOR` / `XA_EMU` | 覆盖对应工具路径 |
-| `XA_GHIDRA` / `GHIDRA_HOME` / `GHIDRA_INSTALL_DIR` | Ghidra 安装目录；都未设置时 `xa install ghidra` 或首次 PE32 反编译下载到 `$XA_HOME/tools/ghidra`。无 JDK 21+ 时同样下载 Temurin 21 到 `$XA_HOME/tools/jdk` |
+| `XA_MASHBOX_DECOMP` / `XA_RUST_ASC` / `XA_VMP_UNPACK` / `XA_UNTHEMIDATOR` / `XA_EMU` | 覆盖对应工具路径 |
 | `XA_TVM_ROOT` / `XA_TVM_PYTHON` / `TVM_MSVC_BIN` | tvm 仓库、Python 3.13 解释器、MSVC bin |
 | `XA_TIMEOUT_SEC` / `XA_UNPACK_TIMEOUT_SEC` / `XA_DEVIRT_VERIFY_TIMEOUT_SEC` | 默认 300 / 900 / 1800 秒 |
 | `XA_ALLOW_HOST_EXEC=1` | 等价 `--allow-host-exec`，允许 `devirt:verify` 运行补丁镜像 |

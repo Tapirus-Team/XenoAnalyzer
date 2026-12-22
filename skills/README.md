@@ -1,8 +1,8 @@
 # XenoAnalyzer skills
 
-一个 `xenoanalyzer` skill + 8 份阶段手册 + 2 份方法与报告手册，对应 `xa` CLI 与 `xa-mcp` 的 17 个工具。
+一个 `xenoanalyzer` skill + 9 份阶段手册 + 2 份方法与报告手册（共 11 份 references），对应 `xa` CLI 的 12 个子命令与 `xa-mcp` 的 8 个工具。
 
-工具描述负责单阶段怎么调，skill 只负责顺序、判读与交付：`xa-mcp` 的 server instructions 与每个 `xa_*` 工具的 docstring 已给出参数和门禁；`SKILL.md` 只保留入口、`stopped_at` 分支与跨阶段口径，参考手册放进 `references/`，由路由决定加载哪一份。
+工具描述负责单阶段怎么调，skill 只负责顺序、判读与交付：`xa-mcp` 的 server instructions 与每个 `xa_*` 工具的 docstring 已给出参数和门禁；`SKILL.md` 只保留入口、`stopped_at` 分支与跨阶段口径，参考手册放进 `references/`，由路由决定加载哪一份。外部 harness 可通过 `xa catalog --json` 与 `xa skill --route <route> --json` 动态发现阶段与手册。
 
 ## 结构
 
@@ -16,25 +16,27 @@ skills/xenoanalyzer/
     unpack-vmp.md             # vmp-unpack
     unpack-themida.md         # unthemidator
     devirt-tvm.md             # tvm-recover
-    native-decompile.md       # fast-decomp / PE32 Ghidra
+    native-decompile.md       # mashbox-decomp 原生反编译
+    capabilities.md           # capa-rs 能力与安全检查
     emulation.md              # xa-emu / unicorn
-    apk.md                    # rust_ASC
+    apk.md                    # rust_ASC + droidsaw/apkparser 容器审计
     yara.md                   # yara-x
 ```
 
 | 参考手册 | 何时加载 | 主要命令 |
 |---|---|---|
 | `SKILL.md` | 任何样本，入口 | `xa pipeline` → 读 `stopped_at` → `xa report` |
-| `triage.md` | 新样本、判断格式/架构/是否加壳、读 §0 | `xa init/triage/route/strings` |
-| `analysis.md` | 需要回答机制/调用链/检测面，而不只是跑阶段 | `xa fd xrefs/decompile/callers`、`xa emu`、按问题升级 |
+| `triage.md` | 新样本、判断格式/架构/是否加壳、读 §0 | `xa init`、`xa stage triage`、`xa route`、`xa stage strings` |
+| `analysis.md` | 需要回答机制/调用链/检测面，而不只是跑阶段 | `xa query decompile functions/xrefs/decompile`、`xa query emu run`、按问题升级 |
 | `report.md` | 写 `reports/analysis.md` 或交付技术报告 | 模板 A/B、E/S 引用、质量检查 |
-| `unpack-vmp.md` | 路由 VMP 或 `generic-packer` 试用 | `xa unpack --tool vmp` → `xa fd` |
-| `unpack-themida.md` | 路由 Themida/WinLicense | `xa unpack --tool themida` → `vms.json` |
-| `devirt-tvm.md` | 样本含 `.tvm0` | `xa devirt scan/run/verify` |
-| `native-decompile.md` | 已脱壳 PE/ELF：x86-64 走 fast-decomp，PE32 走 Ghidra | `xa fd open/info/decompile/xrefs` |
-| `emulation.md` | 观察函数行为或做 oracle 对比 | `xa emu run/diff` |
-| `apk.md` | APK/DEX 目标 | `xa apk recon/extract/decompile/findrefs` |
-| `yara.md` | 固化并校验打击特征 | `xa yara suggest/compile/scan/validate` |
+| `unpack-vmp.md` | 路由 VMP 或 `generic-packer` 试用 | `xa stage unpack:vmp` → `xa query decompile` |
+| `unpack-themida.md` | 路由 Themida/WinLicense | `xa stage unpack:themida` → `vms.json` |
+| `devirt-tvm.md` | 样本含 `.tvm0` | `xa stage devirt:scan/run/verify` |
+| `native-decompile.md` | 已脱壳 PE/ELF/Mach-O：统一走 mashbox-decomp（x86-64/x86/aarch64） | `xa stage decompile:open`、`xa query decompile ...` |
+| `capabilities.md` | 需要 ATT&CK/MBC/security checks/PDB 静态能力映射 | `xa stage capabilities` |
+| `emulation.md` | 观察函数行为或做 oracle 对比 | `xa query emu run/diff` |
+| `apk.md` | APK/DEX 目标与容器审计 | `xa stage apk:*`、`xa query apk ...` |
+| `yara.md` | 固化并校验打击特征 | `xa stage yara:*`、`xa query yara scan` |
 
 ## 安装
 
@@ -50,7 +52,7 @@ uv run xa install skills --force   # 覆盖已存在目录
 
 ## 读报告 §0 的口径
 
-`reports/report.md` §0 有两块能力面：`imports by module`（来自 `artifacts/triage.json` 的 PE 导入表，证明镜像声明依赖哪些 API）和 `string surface`（来自 `artifacts/strings.json`，证据编号见 report §8 的 `E-xxx`，补充协议字段、路径、端点与工具名单）。两块都是静态证据：导入表不证明函数被调用，字符串不证明字面量被使用。`E-xxx` 按 `(stage, path)` 动态排序，引用时写 `report §8 的 E-xxx`，不要硬编码编号。
+`reports/report.md` §0 有两块能力面：`imports by module`（来自 `artifacts/triage.json` 的 PE 导入表，证明镜像声明依赖哪些 API）和 `string surface`（来自 `artifacts/strings.json`，证据编号见 report §9 的 `E-xxx`，补充协议字段、路径、端点与工具名单）。两块都是静态证据：导入表不证明函数被调用，字符串不证明字面量被使用。`E-xxx` 按 `(stage, path)` 动态排序，引用时写 `report §9 的 E-xxx`，不要硬编码编号。
 
 权威读法与桶表写在 `skills/xenoanalyzer/references/triage.md` 的「读 §0 的能力面（导入表为主，字符串补充）」；实际输出以 `xa report` 为准。
 
@@ -63,4 +65,5 @@ uv run xa install skills --force   # 覆盖已存在目录
 1. `uv run xa doctor --json` 的 `ok=true`，且目标能力的 `features.*=true`；
 2. 所有分析都在 workspace 的样本副本上做，原始样本只读；
 3. 缺工具/缺样本/门禁未授权 → 写 `NOT_RUN`，不得写成 PASS；
-4. 只有 `status=ok` 且 `verification.result=pass` 的 stage 才能写“已验证”。
+4. 只有 `status=ok` 且 `verification.result=pass` 的 stage 才能写“已验证”；
+5. 新插件/外部工具流可通过 `config/xenoanalyzer.toml` 的 `[[toolflows]]` 或 Python entry points 注入，先用 `xa catalog --json` 查看当前注册表。

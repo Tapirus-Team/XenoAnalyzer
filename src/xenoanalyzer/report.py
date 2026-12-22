@@ -10,21 +10,12 @@ from . import __version__, decompile
 from .errors import XaError
 from .util import read_json
 from .stages import (
-    STAGE_APK_DECOMPILE,
-    STAGE_APK_EXTRACT,
-    STAGE_APK_RECON,
-    STAGE_DEVIRT_RUN,
-    STAGE_DEVIRT_SCAN,
-    STAGE_DEVIRT_VERIFY,
-    STAGE_EMU,
-    STAGE_FD_ANNOTATE,
-    STAGE_FD_OPEN,
+    STAGE_APK_AUDIT,
+    STAGE_CAPABILITIES,
     STAGE_REPORT,
     STAGE_STRINGS,
     STAGE_TRIAGE,
     STAGE_TRIAGE_DUMP,
-    STAGE_UNPACK_THEMIDA,
-    STAGE_UNPACK_VMP,
     STAGE_YARA_COMPILE,
     STAGE_YARA_SUGGEST,
     STAGE_YARA_VALIDATE,
@@ -37,8 +28,12 @@ REPORT_REL = "reports/report.md"
 ATTEMPTED = ("ok", "partial")
 
 
-def render(ws: Workspace) -> str:
-    """Render the report text from the manifest and its artifacts."""
+def render(ws: Workspace, *, registry=None) -> str:
+    """Render the report text from the manifest, artifacts and registry."""
+    from .registry import Registry
+
+    if registry is None:
+        registry = Registry.load()
     stages = latest_stages(ws.manifest)
     sample = ws.manifest["sample"]
     active = ws.active_rel()
@@ -60,26 +55,37 @@ def render(ws: Workspace) -> str:
     add(f"- size: {sample.get('size')} bytes")
     add("")
 
-    _summary(ws, stages, add)
-    _protection(ws, stages, add)
-    _unpack(stages, add)
-    _devirt(stages, add)
-    _decompile(ws, stages, add)
-    _emulation(stages, add)
-    _apk(stages, add)
-    _yara(stages, add)
-    _evidence(ws, stages, add)
+    _summary(ws, stages, add, registry)
+    sections = registry.report_sections()
+    for index, section in enumerate(sections, 1):
+        add(f"## {index}. {section.title}")
+        add("")
+        try:
+            body = section.render(ws, stages, registry) or []
+        except Exception as exc:  # noqa: BLE001 - a broken section must not kill the report
+            body = [f"section render failed: {type(exc).__name__}: {exc}"]
+        lines.extend(body)
+        if lines and lines[-1] != "":
+            add("")
+    evidence_idx = len(sections) + 1
+    add(f"## {evidence_idx}. Evidence")
+    add("")
+    _evidence_body(ws, stages, add)
+    limits_idx = evidence_idx + 1
+    add(f"## {limits_idx}. Limits")
+    add("")
     _limits(add)
     add("")
-    _how_it_works(ws, add)
+    how_idx = limits_idx + 1
+    _how_it_works(ws, add, registry, how_idx, len(sections), evidence_idx)
     add("")
     return "\n".join(lines)
 
 
-def build(ws: Workspace) -> dict:
+def build(ws: Workspace, *, registry=None) -> dict:
     """Write ``reports/report.md`` and record the ``report`` stage."""
     started = time.monotonic()
-    text = render(ws)
+    text = render(ws, registry=registry)
     target = ws.artifact_path(REPORT_REL)
     target.write_text(text, encoding="utf-8")
     ok, problems = verify_evidence(ws)
@@ -313,7 +319,7 @@ def _wordlike(text: str) -> int:
     return 0 if re.search(r"[a-z]", text) else 1
 
 
-def _summary(ws: Workspace, stages: dict, add) -> None:
+def _summary(ws: Workspace, stages: dict, add, registry=None) -> None:
     """Facts an analyst reads first; every line comes from an artifact."""
     add("## 0. Analysis summary")
     add("")
@@ -344,7 +350,7 @@ def _summary(ws: Workspace, stages: dict, add) -> None:
         entry = inventory.get("entry")
         add(
             f"- code: {inventory.get('total')} function(s) from "
-            f"{inventory.get('backend') or 'fast-decomp'}, {len(decompiled)} decompiled (§4)"
+            f"{inventory.get('backend') or 'mashbox-decomp'}, {len(decompiled)} decompiled (§4)"
         )
         if decompiled:
             first = decompiled[0].get("address")
@@ -400,6 +406,27 @@ def _summary(ws: Workspace, stages: dict, add) -> None:
         baseline = (validation or {}).get("baseline")
         note = f"{len(baseline)} baseline sample(s)" if baseline else "no baseline configured"
         add(f"- YARA: {rules} rule(s) drafted, {hits} hit the target, {note}")
+    capabilities_record = stages.get(STAGE_CAPABILITIES)
+    if capabilities_record is not None:
+        data = capabilities_record.get("data") or {}
+        if capabilities_record.get("status") == "ok":
+            add(
+                f"- capabilities: {data.get('capabilities', 0)} feature(s), "
+                f"{data.get('attacks', 0)} ATT&CK, {data.get('mbc', 0)} MBC, "
+                f"{data.get('security_checks', 0)} security check(s)"
+            )
+        else:
+            add(f"- capabilities: {capabilities_record.get('status')} (not a pass)")
+    audit_record = stages.get(STAGE_APK_AUDIT)
+    if audit_record is not None:
+        data = audit_record.get("data") or {}
+        counts = data.get("summary_counts") or {}
+        add(
+            f"- APK audit: {audit_record.get('status')} via "
+            f"{data.get('backend') or audit_record.get('backend') or '?'}; "
+            f"findings {counts.get('findings', 0)} "
+            f"({counts.get('high_or_critical', 0)} high/critical)"
+        )
     reports_dir = ws.root / "reports"
     if reports_dir.is_dir():
         extra = sorted(p.name for p in reports_dir.glob("*.md") if p.name != "report.md")
@@ -410,32 +437,46 @@ def _summary(ws: Workspace, stages: dict, add) -> None:
                 "- additional analysis (hand-written, not a stage artifact and not an E-xxx anchor): "
                 + ", ".join(f"`reports/{name}`" for name in extra)
             )
+    core_stages = {
+        STAGE_TRIAGE,
+        STAGE_TRIAGE_DUMP,
+        STAGE_STRINGS,
+        STAGE_YARA_SUGGEST,
+        STAGE_YARA_COMPILE,
+        STAGE_YARA_VALIDATE,
+        STAGE_REPORT,
+        STAGE_CAPABILITIES,
+    }
+    specs = registry.stages() if registry is not None else []
     missing = [
-        label
-        for stage_id, label in (
-            (STAGE_UNPACK_VMP, "unpacking (§2)"),
-            (STAGE_DEVIRT_SCAN, "devirtualization (§3)"),
-            (STAGE_EMU, "emulation (§5)"),
-            (STAGE_APK_RECON, "APK (§6)"),
-        )
-        if stages.get(stage_id) is None
+        spec.id
+        for spec in specs
+        if spec.id not in core_stages and stages.get(spec.id) is None
     ]
     if missing:
         add("- not attempted here: " + ", ".join(missing))
     add("")
 
 
-def _how_it_works(ws: Workspace, add) -> None:
+def _how_it_works(
+    ws: Workspace,
+    add,
+    registry,
+    how_idx: int,
+    section_count: int,
+    evidence_idx: int,
+) -> None:
     """Explain the tool flow itself: manifest, gates, adapters, evidence."""
-    add("## 10. How this analysis is produced")
+    add(f"## {how_idx}. How this analysis is produced")
     add("")
     add("This section documents the tool flow, not the sample: every other section is a projection of it.")
     add("")
-    add("### 10.1 The manifest is the single source of truth")
+    add(f"### {how_idx}.1 The manifest is the single source of truth")
     add("")
     add(
         f"- `manifest.json` (schema {ws.manifest.get('schema', 1)}) holds the sample hashes, the active sample, "
-        "an append-only `stages[]`, and `next[]` recommendations. Later sections read records, never memory."
+        "an append-only `stages[]`, `plugins[]`, `harness{}` and `next[]` recommendations. Later sections read "
+        "records, never memory."
     )
     add(
         "- A stage record is `{id, status, tool, tool_version, started_at, duration_ms, argv, exit_code, "
@@ -447,8 +488,11 @@ def _how_it_works(ws: Workspace, add) -> None:
         "- Artifacts are hashed when the stage is recorded (`{path, sha256, size}`). A rerun that overwrites a "
         "path therefore invalidates the old citation instead of silently inheriting it."
     )
+    plugins = ", ".join(f"{plugin.name} {plugin.version}" for plugin in registry.plugins()) or "none"
+    tool_names = ", ".join(tool.name for tool in registry.tools()) or "none"
+    add(f"- loaded plugins: {plugins}; registered tools: {tool_names}.")
     add("")
-    add("### 10.2 Gates turn refusals into recorded NOT_RUN")
+    add(f"### {how_idx}.2 Gates turn refusals into recorded NOT_RUN")
     add("")
     add(
         "- Adapters raise `GateError` when a precondition is missing: sample hash changed (`sample.hash`), "
@@ -456,28 +500,29 @@ def _how_it_works(ws: Workspace, add) -> None:
         "(`devirt.host_exec_denied`), no `.tvm0` (`devirt.no_tvm0`)."
     )
     add(
-        "- The pipeline catches it and records the stage as `not_run` with `verification.result=not_run`. A "
-        "fixed per-profile plan skips that stage and keeps going; the `auto` profile stops there (`_run_auto` "
-        "returns the stage), because the next move is the operator's. `_gate()` renders every non-pass as "
+        "- `WorkflowRuntime` catches it and records the stage as `not_run` with `verification.result=not_run`. "
+        "Optional injected stages (`optional_in_chain`) advance past a refusal; explicit profiles skip them "
+        "and keep going; `auto` stops at required refusals. `_gate()` renders every non-pass as "
         "`not a pass`, which is what the tables above show."
     )
     add(
-        "- `pipeline.run` either walks the `next[]` recommendations (profile `auto`, at most 40 steps) or a "
-        "fixed per-profile plan (native/vmp/themida/tvm/apk), stopping at the first failed stage."
+        "- `pipeline.run` drives `HarnessSession` with `DeterministicDriver`: either it walks the `next[]` "
+        "recommendations (profile `auto`, at most 40 steps) or a registered per-profile plan, stopping at the "
+        "first failed stage."
     )
     add("")
-    add("### 10.3 Tool adapters")
+    add(f"### {how_idx}.3 Tool adapters")
     add("")
     add(
-        "- `config.Settings.load` resolves each binary: env override, then `config/xenoanalyzer.toml`, then "
-        "`bin/`, then the 3rdparty build output; the first existing path wins and there is no PATH fallback. "
-        "`toolchain.py` probes versions and validates `path()`, and `xa doctor` is that same registry, not a "
-        "second implementation."
+        "- `config.Settings.resolve_tool` resolves each binary: env override, then `config/xenoanalyzer.toml`, "
+        "then `[tools.<name>]`, then `bin/`, then the 3rdparty build output; the first existing path wins and "
+        "there is no PATH fallback. `toolchain.py` probes the registry's ToolSpecs and validates `path()`, and "
+        "`xa doctor` is that same registry, not a second implementation."
     )
     add(
-        "- `src/xenoanalyzer/tools/*` are the subprocess adapters: `fastdecomp.py` (long-lived serve session, one "
-        "JSON request per line), `vmpunpack.py`, `unthemidator.py`, `tvm.py` with `tvm_bridge.py` (run inside "
-        "the TVM virtualenv), `rustasc.py`, `yara_tool.py` (YARA-X Python bindings)."
+        "- `src/xenoanalyzer/tools/*` are the subprocess adapters: `mashbox.py` (long-lived serve session, one "
+        "JSON request per line, multi-arch ops), `vmpunpack.py`, `unthemidator.py`, `tvm.py` with "
+        "`tvm_bridge.py` (run inside the TVM virtualenv), `rustasc.py`, `capa.py`, `apkaudit.py`, `yara_tool.py`."
     )
     add(
         "- `util.run_process` uses argv arrays (never a shell), turns spawn failure and timeout into "
@@ -485,21 +530,21 @@ def _how_it_works(ws: Workspace, add) -> None:
         "`xa-emu` reports a controlled stop in JSON while still exiting 3."
     )
     add(
-        "- `emulate.py` dispatches between the Rust `xa-emu` binary and the in-process "
-        "`unicorn` backend (PE32 and unsupported-instruction fallback); "
+        "- `emulate.py` dispatches through registered `emulate` backends between the Rust `xa-emu` binary and "
+        "the in-process `unicorn` backend (PE32 and unsupported-instruction fallback); "
         "`strings.py`/`triage.py`/`yara_rules.py` are native Python. Nothing re-implements "
         "a 3rdparty tool in Python except the emulation fallback."
     )
     add("")
-    add("### 10.4 Data flow and evidence")
+    add(f"### {how_idx}.4 Data flow and evidence")
     add("")
     add(
         "- `init -> triage -> route/profile -> plan stages -> report`. Each stage reads upstream artifacts and "
         "writes its own; the report reads only the manifest and the paths it names."
     )
     add(
-        "- Sections 1-7 are projections of stage records; section 8 assigns `E-001...` to the newest writer of "
-        "each artifact path and prints its hash prefix and gate."
+        f"- Sections 1-{section_count} are projections of stage records; section {evidence_idx} assigns "
+        "`E-001...` to the newest writer of each artifact path and prints its hash prefix and gate."
     )
     add(
         "- `verify_evidence` re-hashes every cited artifact before the `report` stage is recorded; a mismatch "
@@ -508,245 +553,7 @@ def _how_it_works(ws: Workspace, add) -> None:
     add("")
 
 
-def _protection(ws: Workspace, stages: dict, add) -> None:
-    add("## 1. Protection diagnosis")
-    add("")
-    triage_record = stages.get(STAGE_TRIAGE)
-    artifact = ws.root / "artifacts" / "triage.json"
-    if triage_record is None or not artifact.is_file():
-        add("NOT_RUN (no triage artifact)")
-        add("")
-        return
-    import json
-
-    try:
-        facts = json.loads(artifact.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        add(f"triage artifact unreadable: {exc}")
-        add("")
-        return
-    add(f"- format: {facts.get('format')} / {facts.get('arch')} ({facts.get('bits')} bit)")
-    add(f"- entry: {facts.get('entry')} (in executable section: {facts.get('entry_in_exec')})")
-    add(f"- sections: {len(facts.get('sections') or [])}, imports: {(facts.get('imports') or {}).get('count')}")
-    add(f"- recommended route: {facts.get('recommended_route')}")
-    if facts.get("route_note"):
-        add(f"- route note: {facts['route_note']}")
-    candidates = facts.get("candidates") or []
-    if candidates:
-        add("")
-        add("| candidate | confidence | evidence |")
-        add("| --- | --- | --- |")
-        for candidate in candidates:
-            evidence = "; ".join(candidate.get("evidence") or [])
-            add(f"| {candidate.get('name')} | {candidate.get('confidence')} | {evidence} |")
-    yara_matches = (facts.get("yara") or {}).get("matches") or []
-    if yara_matches:
-        add("")
-        add("Protector YARA matches: " + ", ".join(match["identifier"] for match in yara_matches))
-    if (facts.get("yara") or {}).get("error"):
-        add("")
-        add(f"Protector YARA error: {facts['yara']['error']}")
-    add("")
-
-
-def _unpack(stages: dict, add) -> None:
-    add("## 2. Unpacking")
-    add("")
-    for stage_id, label in ((STAGE_UNPACK_VMP, "vmp-unpack"), (STAGE_UNPACK_THEMIDA, "unthemidator")):
-        record = stages.get(stage_id)
-        if record is None:
-            add(f"- {label}: NOT_RUN (not attempted)")
-            continue
-        add(f"- {label}: {record['status']} ({_gate(record)})")
-        add(f"  - {record.get('summary')}")
-        if record.get("error"):
-            add(f"  - error: {record['error'].get('message')}")
-    dump = stages.get(STAGE_TRIAGE_DUMP)
-    add("")
-    if dump is None:
-        add("Dump triage: NOT_RUN (no dump produced)")
-    else:
-        add(f"Dump triage: {dump['status']} ({_gate(dump)})")
-        data = dump.get("data") or {}
-        add(f"- dump route: {data.get('recommended_route')}, format {data.get('format')} / {data.get('arch')}")
-        if dump.get("summary"):
-            add(f"- {dump['summary']}")
-    add("")
-
-
-def _devirt(stages: dict, add) -> None:
-    add("## 3. Devirtualization (TVM)")
-    add("")
-    scan = stages.get(STAGE_DEVIRT_SCAN)
-    run = stages.get(STAGE_DEVIRT_RUN)
-    verify = stages.get(STAGE_DEVIRT_VERIFY)
-    if scan is None:
-        add("- scan: NOT_RUN (not attempted)")
-    else:
-        add(f"- scan: {scan['status']} ({_gate(scan)})")
-        add(f"  - {scan.get('summary')}")
-    if run is None:
-        add("- listings: NOT_RUN (not attempted)")
-    else:
-        add(f"- listings: {run['status']} ({_gate(run)})")
-        add(f"  - {run.get('summary')}")
-        data = run.get("data") or {}
-        if data.get("truncated"):
-            add("  - at least one listing is TRUNCATED: it is a lower bound, not a whole function")
-    if verify is None:
-        add("- differential verify: NOT_RUN (not attempted)")
-    else:
-        add(f"- differential verify: {verify['status']} ({_gate(verify)})")
-        add(f"  - {verify.get('summary')}")
-    add("")
-
-
-def _decompile(ws: Workspace, stages: dict, add) -> None:
-    add("## 4. Native decompilation")
-    add("")
-    opened = stages.get(STAGE_FD_OPEN)
-    if opened is None:
-        add("NOT_RUN (no fast-decomp session)")
-    else:
-        functions = (opened.get("data") or {}).get("functions")
-        add(f"- session: {opened['status']} ({_gate(opened)}), {functions} functions")
-        project = (opened.get("data") or {}).get("project")
-        if project:
-            add(f"- project: `{project}`")
-    summary = ws.root / "artifacts" / "unpack" / "vmp" / "summary.json"
-    if summary.is_file():
-        oep = (read_json(summary) or {}).get("oep")
-        if oep:
-            add(f"- analysis start: OEP `{oep}` from the vmp-unpack trace; the dump's PE entry is still the packer stub")
-    annotate = stages.get(STAGE_FD_ANNOTATE)
-    if annotate is None:
-        add("- annotations: NOT_RUN (not attempted)")
-    else:
-        add(f"- annotations: {annotate['status']} ({_gate(annotate)})")
-        add(f"  - {annotate.get('summary')}")
-    inventory = _json_artifact(ws, decompile.INVENTORY_REL)
-    if inventory:
-        bodies = inventory.get("decompiled") or []
-        if bodies:
-            add("")
-            add("| address | name | size |")
-            add("| --- | --- | --- |")
-            for item in bodies:
-                add(f"| `{item.get('address')}` | {item.get('name') or '—'} | {item.get('size') or '—'} |")
-        budget = 24000
-        for item in bodies:
-            text = str(item.get("text") or "")
-            if not text or budget <= 0:
-                continue
-            shown = text[:8000]
-            budget -= len(shown)
-            flags = str(item.get("state") or "?")
-            if item.get("truncated"):
-                flags += ", truncated"
-            add("")
-            add(f"#### `{item.get('address')}` {item.get('name') or ''}".rstrip())
-            add("")
-            add(f"state: {flags}")
-            add("")
-            add("```c")
-            add(shown.rstrip())
-            add("```")
-        if not bodies:
-            add("")
-            add("No function body was decompiled into the inventory.")
-        unresolved = inventory.get("unresolved") or []
-        if unresolved:
-            add("")
-            sample = ", ".join(f"`{item.get('address')}`" for item in unresolved[:5])
-            add(f"- call targets that are not code (unresolved): {len(unresolved)} — {sample}")
-        thunks = inventory.get("thunks") or []
-        if thunks:
-            add("")
-            sample = ", ".join(f"`{item.get('address')}`" for item in thunks[:5])
-            add(f"- forwarding thunks skipped (their callees are shown instead): {len(thunks)} — {sample}")
-    else:
-        add("- inventory: NOT_RUN (no inventory artifact; rerun `xa fd open`)")
-    add("")
-    add("Coverage is reported per function read from the session; there is no whole-program claim.")
-    add("")
-
-
-def _emulation(stages: dict, add) -> None:
-    add("## 5. Emulation")
-    add("")
-    record = stages.get(STAGE_EMU)
-    if record is None:
-        add("NOT_RUN (no emulation)")
-        add("")
-        return
-    data = record.get("data") or {}
-    add(f"- {record['status']} ({_gate(record)})")
-    add(f"- {record.get('summary')}")
-    if data.get("stop_reason"):
-        add(f"- stop reason: {data['stop_reason']}, steps {data.get('steps')}")
-    if data.get("non_deterministic"):
-        add("- cpuid/rdtsc were emulated deterministically (non_deterministic)")
-    add("- imports are synthetic stubs, not real WinAPI behaviour")
-    add("")
-
-
-def _apk(stages: dict, add) -> None:
-    recon = stages.get(STAGE_APK_RECON)
-    extract = stages.get(STAGE_APK_EXTRACT)
-    decompile = stages.get(STAGE_APK_DECOMPILE)
-    if recon is None and extract is None and decompile is None:
-        add("## 6. APK")
-        add("")
-        add("- NOT_RUN (not an APK workspace)")
-        add("")
-        return
-    add("## 6. APK")
-    add("")
-    if recon is None:
-        add("- recon: NOT_RUN")
-    else:
-        data = recon.get("data") or {}
-        add(f"- recon: {recon['status']} ({_gate(recon)})")
-        add(f"  - {recon.get('summary')}")
-        add(f"  - package: {data.get('package')}")
-        packages = data.get("top_packages") or []
-        if packages:
-            add("  - top packages: " + ", ".join(f"{p['package']} ({p['classes']})" for p in packages[:5]))
-    if extract is None:
-        add("- extract: NOT_RUN")
-    else:
-        add(f"- extract: {extract['status']} ({_gate(extract)})")
-        add(f"  - {extract.get('summary')}")
-    if decompile is None:
-        add("- decompile: NOT_RUN")
-    else:
-        add(f"- decompile: {decompile['status']} ({_gate(decompile)})")
-        add(f"  - {decompile.get('summary')}")
-    add("")
-    add("Scans belong on the extracted DEX, not on the APK container.")
-    add("")
-
-
-def _yara(stages: dict, add) -> None:
-    add("## 7. YARA")
-    add("")
-    for stage_id, label in (
-        (STAGE_YARA_SUGGEST, "suggest"),
-        (STAGE_YARA_COMPILE, "compile"),
-        (STAGE_YARA_VALIDATE, "validate"),
-    ):
-        record = stages.get(stage_id)
-        if record is None:
-            add(f"- {label}: NOT_RUN (not attempted)")
-            continue
-        add(f"- {label}: {record['status']} ({_gate(record)})")
-        add(f"  - {record.get('summary')}")
-    add("")
-
-
-def _evidence(ws: Workspace, stages: dict, add) -> None:
-    add("## 8. Evidence")
-    add("")
+def _evidence_body(ws: Workspace, stages: dict, add) -> None:
     rows: list[tuple[str, str, dict, dict]] = [
         (stage_id, path, artifact, record)
         for path, (stage_id, artifact, record) in _evidence_records(ws).items()
@@ -769,12 +576,10 @@ def _evidence(ws: Workspace, stages: dict, add) -> None:
 
 
 def _limits(add) -> None:
-    add("## 9. Limits")
-    add("")
     add("- Static analysis cannot prove runtime behaviour; emulation is bounded and non-OS.")
     add(
-        "- fast-decomp covers x86-64 PE/ELF; PE32 goes to the ghidra backend; "
-        "other architectures hand off to an external native toolchain."
+        "- mashbox-decomp covers x86-64/x86/aarch64 PE/ELF and x86-64/aarch64 Mach-O; "
+        "other architectures hand off to an external toolchain."
     )
     add("- vmp-unpack and unthemidator unpack and restore imports; neither devirtualizes.")
     add("- TVM listings are only meaningful when `truncated` is false; verify runs patched images on the host.")

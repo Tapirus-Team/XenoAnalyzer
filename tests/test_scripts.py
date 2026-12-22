@@ -37,35 +37,15 @@ def test_package_tools_help():
     _help("package_tools.py")
 
 
-def test_package_tools_refuses_published_bundle():
+def test_package_tools_defaults_to_dist():
     result = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "package_tools.py")],
+        [sys.executable, str(ROOT / "scripts" / "package_tools.py"), "--help"],
         cwd=str(ROOT),
         capture_output=True,
         text=True,
         check=False,
     )
 
-    assert result.returncode == 2
-    assert "published bundle" in result.stderr
-
-
-def test_package_tools_refuses_published_bundle_when_missing(tmp_path):
-    script = tmp_path / "scripts" / "package_tools.py"
-    script.parent.mkdir()
-    script.write_text(
-        (ROOT / "scripts" / "package_tools.py").read_text(encoding="utf-8"),
-        encoding="utf-8",
-    )
-
-    result = subprocess.run(
-        [sys.executable, str(script)],
-        cwd=str(tmp_path),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-    assert result.returncode == 2
-    assert "published bundle" in result.stderr
-    assert not (tmp_path / "vendor" / "xenoanalyzer-tools-win64.zip").exists()
+    assert result.returncode == 0
+    assert "dist" in result.stdout
+    assert "xenoanalyzer-tools-" in result.stdout

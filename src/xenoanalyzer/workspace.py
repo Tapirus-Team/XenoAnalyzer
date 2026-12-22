@@ -23,8 +23,9 @@ from .util import (
 
 MANIFEST = "manifest.json"
 SAMPLE_JSON = "sample.json"
-SCHEMA = 1
+SCHEMA = 2
 DIRS = ("sample", "active", "artifacts", "reports", "logs")
+_UNSET = object()
 SUFFIXES = "bcdefghijklmnopqrstuvwxyz"
 
 
@@ -80,6 +81,8 @@ class Workspace:
                 "created_at": now_iso(),
             },
             "active_sample": f"sample/{dest_name}",
+            "plugins": [],
+            "harness": {"mode": "external", "driver": None, "last_session": None},
             "stages": [],
             "next": [],
         }
@@ -155,6 +158,31 @@ class Workspace:
         self.manifest["sample"].update(fields)
         self.save()
 
+    def record_plugins(self, registry: Any) -> None:
+        self.manifest["plugins"] = [
+            {"name": plugin.name, "version": plugin.version}
+            for plugin in registry.plugins()
+        ]
+        self.save()
+
+    def set_harness_meta(
+        self,
+        *,
+        mode: Any = _UNSET,
+        driver: Any = _UNSET,
+        last_session: Any = _UNSET,
+    ) -> None:
+        meta = self.manifest.setdefault(
+            "harness", {"mode": "external", "driver": None, "last_session": None}
+        )
+        if mode is not _UNSET:
+            meta["mode"] = mode
+        if driver is not _UNSET:
+            meta["driver"] = driver
+        if last_session is not _UNSET:
+            meta["last_session"] = last_session
+        self.save()
+
     # -- samples ---------------------------------------------------------
     def sample_path(self) -> Path:
         return ensure_under(self.root, self.manifest["sample"]["workspace_path"])
@@ -206,7 +234,7 @@ class Workspace:
     def latest_all(self) -> dict[str, dict]:
         return latest_stages(self.manifest)
 
-    def record_stage(self, record: dict) -> dict:
+    def record_stage(self, record: dict, *, recommender: Any = None) -> dict:
         """Append a stage record, hash its artifacts and recompute ``next``."""
         from . import route as route_module
 
@@ -241,9 +269,14 @@ class Workspace:
         }
         if record.get("data"):
             entry["data"] = record["data"]
+        if isinstance(record.get("backend"), str) and record["backend"]:
+            entry["backend"] = record["backend"]
 
         self.manifest.setdefault("stages", []).append(entry)
-        actions, note = route_module.recommend(self.manifest)
+        if recommender is not None:
+            actions, note = recommender(self.manifest)
+        else:
+            actions, note = route_module.recommend(self.manifest)
         self.manifest["next"] = actions
         if note:
             self.manifest["next_note"] = note

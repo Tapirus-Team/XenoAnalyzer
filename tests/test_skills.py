@@ -11,6 +11,7 @@ REFERENCES = sorted((SKILL / "references").glob("*.md"))
 EXPECTED_REFERENCES = {
     "analysis",
     "apk",
+    "capabilities",
     "devirt-tvm",
     "emulation",
     "native-decompile",

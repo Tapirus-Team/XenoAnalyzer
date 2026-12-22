@@ -1,4 +1,4 @@
-"""V2: real fast-decomp session, strings, and a YARA round trip on the PE fixture."""
+"""Real mashbox-decomp session, strings, and a YARA round trip on the PE fixture."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ def toolchain():
     tc = Toolchain(Settings.load())
     tc.probe()
     if not tc.features.get("native_decompile"):
-        pytest.skip("NOT_RUN (fast-decomp unavailable)")
+        pytest.skip("NOT_RUN (mashbox-decomp unavailable)")
     if not tc.features.get("yara"):
         pytest.skip("NOT_RUN (yara-x unavailable)")
     return tc

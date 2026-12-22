@@ -47,6 +47,42 @@ def _fake_scan_artifact(ws: Workspace, roots=("0x140001000",)) -> None:
     )
 
 
+def test_scan_rejects_non_pe_as_not_run(tmp_path):
+    from xenoanalyzer import triage as triage_mod
+
+    blob = tmp_path / "code.bin"
+    blob.write_bytes(b"\x48\xc7\xc0\x2a\x00\x00\x00\xc3")
+    ws = Workspace.create(blob, tmp_path / "ws")
+    triage_mod.run(ws)
+    with pytest.raises(GateError) as exc:
+        devirt.scan(ws, toolchain=FakeToolchain())
+    assert exc.value.code == "devirt.format"
+    assert exc.value.result == "not_run"
+    assert ws.latest("devirt:scan") is None
+
+
+def test_run_without_tvm0_is_not_run(tmp_path):
+    ws = _ws(tmp_path)
+    sample = ws.active_sample_path()
+    write_json(
+        ws.artifact_path("artifacts/devirt/scan.json"),
+        {"ok": True, "sha256": sha256_file(sample), "tvm0": None, "roots": []},
+    )
+    with pytest.raises(GateError) as exc:
+        devirt.run(ws, toolchain=FakeToolchain())
+    assert exc.value.code == "devirt.no_tvm0"
+    assert exc.value.result == "not_run"
+
+
+def test_run_without_roots_is_not_run(tmp_path):
+    ws = _ws(tmp_path)
+    _fake_scan_artifact(ws, roots=())
+    with pytest.raises(GateError) as exc:
+        devirt.run(ws, toolchain=FakeToolchain())
+    assert exc.value.code == "devirt.no_roots"
+    assert exc.value.result == "not_run"
+
+
 def test_verify_without_host_exec_records_not_run(tmp_path):
     ws = _ws(tmp_path)
     with pytest.raises(GateError) as exc:

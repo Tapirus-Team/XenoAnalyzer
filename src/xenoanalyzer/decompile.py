@@ -1,4 +1,4 @@
-"""fast-decomp integration: project lifecycle, sessions, stage records."""
+"""Native decompilation: mashbox-decomp session lifecycle, inventory, annotations."""
 
 from __future__ import annotations
 
@@ -9,54 +9,40 @@ from typing import Any
 
 from . import __version__
 from . import triage
-from .errors import GateError, XaError
+from .errors import XaError
 from .stages import STAGE_FD_ANNOTATE, STAGE_FD_OPEN
 from .toolchain import Settings, Toolchain
-from .tools import fastdecomp, ghidra
-from .tools.fastdecomp import FastDecompSession
-from .tools.ghidra import GhidraSession
-from .util import read_json, safe_name, sha256_file, write_json
+from .tools import mashbox
+from .tools.mashbox import MashboxSession
+from .util import read_json, sha256_file, write_json
 from .workspace import Workspace
 
-NATIVE_ARCH = "x86-64"
-SUPPORTED_FORMATS = (triage.FORMAT_PE, triage.FORMAT_ELF)
+
+def _default_registry():
+    from .registry import builtin_registry
+
+    return builtin_registry()
 
 
-def require_native(facts: dict) -> None:
-    """Gate fast-decomp on x86-64 PE/ELF; everything else hands off."""
-    if facts.get("format") not in SUPPORTED_FORMATS:
-        raise GateError(
-            "native.format",
-            f"fast-decomp needs PE/ELF, got {facts.get('format')}",
-            result="not_run",
-            code="native.format",
-        )
-    if facts.get("arch") != NATIVE_ARCH:
-        raise GateError(
-            "native.arch",
-            f"fast-decomp supports x86-64 only (got {facts.get('arch')}); "
-            "hand off to an external native toolchain",
-            result="not_run",
-            code="native.arch",
-        )
-
-
-def backend_for(facts: dict) -> str:
-    """Pick the decompiler for these facts: fast-decomp, ghidra, or a gate."""
-    if facts.get("format") in SUPPORTED_FORMATS and facts.get("arch") == NATIVE_ARCH:
-        return "fast-decomp"
-    if facts.get("format") == triage.FORMAT_PE and facts.get("bits") == 32:
-        return "ghidra"
-    require_native(facts)
-    return "fast-decomp"  # unreachable: require_native raises first
-
-
-def project_rel(sample: Path) -> str:
-    return f"artifacts/decompile/{safe_name(sample.stem)}.fdproj"
-
-
-def ghidra_project_rel(sample: Path) -> str:
-    return f"artifacts/decompile/{safe_name(sample.stem)}.ghidra"
+def backend_for(
+    facts: dict,
+    *,
+    toolchain: Toolchain | None = None,
+    registry=None,
+    backend: str = "auto",
+) -> str:
+    """Pick the decompiler backend for these facts, or raise a gate."""
+    reg = registry
+    if reg is None and toolchain is not None:
+        reg = getattr(toolchain, "registry", None)
+    if reg is None:
+        reg = _default_registry()
+    tc = toolchain
+    if tc is None:
+        tc = Toolchain(Settings.load())
+        tc.probe()
+    spec = reg.select_backend("decompile", facts, tc, requested=backend)
+    return spec.name
 
 
 INVENTORY_REL = "artifacts/decompile/inventory.json"
@@ -74,7 +60,7 @@ def _address_key(value: Any) -> int:
         return -1
 
 
-def _decompile_one(session: FastDecompSession, item: dict) -> tuple[dict | None, str | None, list[str], bool]:
+def _decompile_one(session: MashboxSession, item: dict) -> tuple[dict | None, str | None, list[str], bool]:
     try:
         result = session.decompile(address=item["address"])
     except XaError as exc:
@@ -102,10 +88,10 @@ def _decompile_one(session: FastDecompSession, item: dict) -> tuple[dict | None,
     return body, None, callees, thunk
 
 
-def inventory(session: FastDecompSession, entry: str | None = None, oep: str | None = None) -> dict:
+def inventory(session: MashboxSession, entry: str | None = None, oep: str | None = None) -> dict:
     """Function list plus decompiled bodies, OEP then entry first, then their callees.
 
-    The report cites this instead of reopening fast-decomp; bounded so a large
+    The report cites this instead of reopening mashbox-decomp; bounded so a large
     binary cannot turn one artifact into a megabyte dump. Packed dumps keep the
     packer stub as PE entry, so the unpack trace OEP is decompiled first and the
     bodies follow the call tree instead of arbitrary addresses.
@@ -203,131 +189,65 @@ def open(
     *,
     jobs: int = 0,
     toolchain: Toolchain | None = None,
-    request_timeout: int = fastdecomp.DEFAULT_REQUEST_TIMEOUT,
+    request_timeout: int = mashbox.DEFAULT_REQUEST_TIMEOUT,
     record_stage: bool = True,
-) -> tuple[FastDecompSession | GhidraSession, dict]:
-    """Open the decompiler for the active sample and record ``decompile:open``.
-
-    x86-64 PE/ELF goes to fast-decomp; PE32 goes to Ghidra's parallel
-    postScript. The two sessions answer the same read ops.
-    """
-    toolchain = toolchain or Toolchain(Settings.load())
+    registry=None,
+    backend: str = "auto",
+) -> tuple[MashboxSession, dict]:
+    """Open the decompiler for the active sample and record ``decompile:open``."""
+    if toolchain is None:
+        tc = Toolchain(Settings.load())
+        tc.probe()
+    else:
+        tc = toolchain
+        try:
+            tc.probe()
+        except AttributeError:
+            pass
     sample = ws.active_sample_path()
     facts = triage.facts_for(ws, sample)
-    if backend_for(facts) == "ghidra":
-        return _open_ghidra(ws, sample, facts, toolchain, jobs=jobs, record_stage=record_stage)
-    return _open_fastdecomp(
+    reg = registry or getattr(tc, "registry", None) or _default_registry()
+    spec = reg.select_backend("decompile", facts, tc, requested=backend)
+    handler = spec.handler
+    if not callable(handler):
+        raise XaError(
+            f"decompile backend {spec.name} has no callable handler", code="decompile.handler"
+        )
+    return handler(
         ws,
         sample,
         facts,
-        toolchain,
+        tc,
         jobs=jobs,
         request_timeout=request_timeout,
         record_stage=record_stage,
     )
 
 
-def _open_ghidra(
+def open_mashbox_backend(
     ws: Workspace,
     sample: Path,
     facts: dict,
     toolchain: Toolchain,
     *,
     jobs: int = 0,
+    request_timeout: int = mashbox.DEFAULT_REQUEST_TIMEOUT,
     record_stage: bool = True,
-) -> tuple[GhidraSession, dict]:
+) -> tuple[MashboxSession, dict]:
     started = time.monotonic()
-    install = ghidra.resolve(toolchain.settings)
-    exe, script = ghidra.require(install, toolchain.settings.repo)
-    java = ghidra.resolve_java(toolchain.settings)
-    project_dir = ws.artifact_path(ghidra_project_rel(sample))
-    session = GhidraSession(
-        sample,
-        project_dir,
-        launcher=exe,
-        script=script,
-        out_dir=ws.artifact_path("artifacts/decompile/ghidra"),
-        limit=INVENTORY_DECOMPILES,
-        threads=jobs,
-        log_path=ws.log_path("ghidra-decompile"),
-        java=java,
-        script_dir=toolchain.settings.repo / "tools" / "ghidra-scripts",
-    )
-    info = session.run()
-    info.update(
-        format=facts.get("format"),
-        arch=facts.get("arch"),
-        bits=facts.get("bits"),
-        tool_version=ghidra.version(install),
-        java=str(java),
-    )
-    if not record_stage:
-        return session, info
-    inv = ghidra.write_inventory(ws.artifact_path(INVENTORY_REL), session.inventory, oep=unpack_oep(ws))
-    decompiled = len(inv["decompiled"])
-    functions = int(info.get("functions") or 0)
-    ok = functions > 0
-    ws.record_stage(
-        {
-            "id": STAGE_FD_OPEN,
-            "status": "ok" if ok else "failed",
-            "tool": "ghidra",
-            "tool_version": info["tool_version"] or __version__,
-            "duration_ms": int((time.monotonic() - started) * 1000),
-            "argv": session.argv,
-            "exit_code": 0 if ok else 1,
-            "summary": (
-                f"ghidra session: {functions} functions, {decompiled} decompiled, "
-                f"{info.get('workers')} workers, {info.get('elapsed_ms')} ms decompile"
-            ),
-            "artifacts": [INVENTORY_REL],
-            "verification": {
-                "gate": "decompile.session",
-                "result": "pass" if ok else "fail",
-                "detail": "inventory.total > 0" if ok else "no functions discovered",
-            },
-            "error": None
-            if ok
-            else {"message": "ghidra discovered no functions", "code": "decompile.empty"},
-            "data": {
-                "backend": "ghidra",
-                "functions": functions,
-                "decompiled": decompiled,
-                "threads": info.get("threads"),
-                "workers": info.get("workers"),
-                "elapsed_ms": info.get("elapsed_ms"),
-                "project": ghidra_project_rel(sample),
-            },
-        }
-    )
-    return session, info
-
-
-def _open_fastdecomp(
-    ws: Workspace,
-    sample: Path,
-    facts: dict,
-    toolchain: Toolchain,
-    *,
-    jobs: int = 0,
-    request_timeout: int = fastdecomp.DEFAULT_REQUEST_TIMEOUT,
-    record_stage: bool = True,
-) -> tuple[FastDecompSession, dict]:
-    started = time.monotonic()
-    exe = toolchain.path("fast-decomp")
-    require_native(facts)
-
-    project_dir = ws.artifact_path(project_rel(sample))
-    init_log = ws.log_path("fd-project-init")
-    fastdecomp.ensure_project(exe, sample, project_dir, cwd=ws.root, log_path=init_log)
-
-    session = FastDecompSession(
+    exe = toolchain.path("mashbox-decomp")
+    project_rel_value = mashbox.project_rel(sample)
+    project_dir = ws.artifact_path(project_rel_value)
+    init_log = ws.log_path("mashbox-decomp-project-init")
+    mashbox.ensure_project(exe, sample, project_dir, cwd=ws.root, log_path=init_log)
+    session = MashboxSession(
         sample,
         project_dir,
         exe=exe,
         jobs=jobs,
-        log_path=ws.log_path("fast-decomp-serve"),
+        log_path=ws.log_path("mashbox-decomp-serve"),
         request_timeout=request_timeout,
+        workspace_root=ws.root,
     )
     try:
         info = session.start()
@@ -362,13 +282,13 @@ def _open_fastdecomp(
         {
             "id": STAGE_FD_OPEN,
             "status": "ok" if ok else "failed",
-            "tool": "fast-decomp",
+            "tool": "mashbox-decomp",
             "tool_version": str((info or {}).get("version") or __version__),
             "duration_ms": int((time.monotonic() - started) * 1000),
             "argv": [str(exe), "serve", str(sample), "--project", str(project_dir)],
             "exit_code": 0 if ok else 1,
             "summary": (
-                f"fast-decomp session open: {functions} functions, {decompiled} decompiled, "
+                f"mashbox-decomp session open: {functions} functions, {decompiled} decompiled, "
                 f"format {info.get('format') if info else '?'}, token {session.token}"
             ),
             "artifacts": artifacts,
@@ -379,13 +299,15 @@ def _open_fastdecomp(
             },
             "error": None
             if ok
-            else {"message": "fast-decomp discovered no functions", "code": "decompile.empty"},
+            else {"message": "mashbox-decomp discovered no functions", "code": "decompile.empty"},
             "data": {
+                "backend": "mashbox-decomp",
                 "functions": functions,
                 "decompiled": decompiled,
-                "project": project_rel(sample),
+                "project": project_rel_value,
                 "token": session.token,
             },
+            "backend": "mashbox-decomp",
         }
     )
     return session, info
@@ -393,7 +315,7 @@ def _open_fastdecomp(
 
 def annotate(
     ws: Workspace,
-    session: FastDecompSession,
+    session: MashboxSession,
     *,
     records: list[dict] | None = None,
     record: dict | None = None,
@@ -402,11 +324,6 @@ def annotate(
 ) -> dict:
     """Send annotations and record ``decompile:annotate``."""
     started = time.monotonic()
-    if not hasattr(session, "annotate"):
-        raise XaError(
-            "annotate needs a resident fast-decomp session (x86-64)",
-            code="ghidra.op",
-        )
     result = session.annotate(record=record, records=records, types=types, dry_run=dry_run)
     artifact_rel = "artifacts/decompile/annotations.jsonl"
     if records:
@@ -434,7 +351,7 @@ def annotate(
         {
             "id": STAGE_FD_ANNOTATE,
             "status": status,
-            "tool": "fast-decomp",
+            "tool": "mashbox-decomp",
             "duration_ms": int((time.monotonic() - started) * 1000),
             "argv": ["annotate"],
             "exit_code": 1 if refused else 0,
@@ -457,8 +374,9 @@ def annotate(
     return result
 
 
-def call(session: FastDecompSession, op: str, params: dict | None = None) -> Any:
-    """Run one whitelisted fast-decomp op."""
-    if op not in fastdecomp.OPS:
-        raise XaError(f"unsupported fast-decomp op: {op}", code="bad-param")
+def call(session: MashboxSession, op: str, params: dict | None = None) -> Any:
+    """Run one whitelisted decompiler op."""
+    allowed = getattr(session, "allowed_ops", mashbox.MASHBOX_OPS)
+    if op not in allowed:
+        raise XaError(f"unsupported decompile op: {op}", code="bad-param")
     return session.request(op, params or {})

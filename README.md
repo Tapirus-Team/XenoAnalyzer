@@ -13,7 +13,7 @@
 
 XenoAnalyzer is one toolflow for reverse engineering: triage → packer/protector identification → emulation-based unpacking → decompilation / devirtualization → strings and feature extraction → YARA validation → evidence-backed report.
 
-- **Inputs:** x86 / x86-64 PE, ELF, and Android APK (DEX).
+- **Inputs:** x86 / x86-64 / AArch64 PE, ELF, Mach-O, and Android APK (DEX).
 - **Single source of truth:** every stage appends to `manifest.json` in a per-sample workspace. Artifacts are recorded by relative path + SHA-256, and the report cites only registered evidence (`E-xxx`).
 - **No false passes:** a missing tool, a missing gated sample, or unauthorized host execution is recorded as `NOT_RUN`, never as `PASS`.
 
@@ -47,7 +47,7 @@ flowchart LR
 
 | Feature | Backend | If missing |
 |---|---|---|
-| `native_decompile` | `bin/fast-decomp.exe` | native stages record `NOT_RUN` |
+| `native_decompile` | `bin/mashbox-decomp.exe` | native stages record `NOT_RUN` |
 | `emu_pe` | `bin/xa-emu.exe` + catalog | xa-emu PE emulation unavailable (code mode still works); PE32 and unsupported cases fall back to unicorn |
 | `emu_unicorn` | `unicorn` Python binding | PE32, `--bits 32`, and unsupported fallbacks record `NOT_RUN` |
 | `pe_unpack_vmp` | `bin/vmp-unpack.exe` + `3rdparty/vmp-lazy-unpack/catalog/{catalog.json,ntdll.dll}` | VMP stage records `NOT_RUN` |
@@ -61,7 +61,6 @@ flowchart LR
 - Windows x64 only for now; macOS/Linux are not supported yet. Python 3.12+ and `uv`; the build scripts are Python, but the native toolchain still needs MSVC.
 - Rust toolchain and CMake/MSVC to build the vendored binaries (`scripts/build_tools.py`).
 - Git submodules: the APK backend pins `radguard` under `3rdparty/rust_ASC`.
-- JDK 21+ for the Ghidra PE32 backend. When no suitable JDK is found, the first PE32 decompile downloads Temurin 21 into `tools/jdk/`.
 
 ## Install
 
@@ -93,13 +92,11 @@ xa install mcp
 
 ```powershell
 uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install tools
-uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install ghidra
 uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install tools --check
-uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install ghidra --check
 uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa doctor --json
 ```
 
-The tools installer downloads the bundle from this repository, verifies its pinned SHA-256, and copies the binaries and catalogs into `~/.xenoanalyzer/bin`. The same bundle carries the `tvm-recover` source; the installer copies it to `~/.xenoanalyzer/3rdparty/tvm-recover` and uses `uv` to create `~/.xenoanalyzer/.venvs/tvm` with Python 3.13, capstone, llvmlite, and z3-solver. `xa install ghidra` downloads the pinned Ghidra 12.1.2 and Temurin 21 releases into `~/.xenoanalyzer/tools/ghidra` and `~/.xenoanalyzer/tools/jdk` (the explicit install fetches Temurin even when a system JDK exists; at runtime a system JDK 21+ is preferred). If skipped, the first PE32 decompilation downloads them automatically. No checkout is required. For an offline install, build the tools with `python scripts/bootstrap.py` and pass `--from <checkout>`; for a mirror, pass `--url <zip> --sha256 <digest>`. Installed tools and workspaces live under `~/.xenoanalyzer` by default; `XA_HOME` overrides it. Missing tools are reported by `xa doctor` and analysis stages record `NOT_RUN`. The PyPI distribution is `xenoanalyzer`; use `uvx --from xenoanalyzer xa` (or `uvx xenoanalyzer`) after release.
+The tools installer downloads the bundle from GitHub Releases, verifies its pinned SHA-256, and copies the binaries and catalogs into `~/.xenoanalyzer/bin`. The same bundle carries the `tvm-recover` source; the installer copies it to `~/.xenoanalyzer/3rdparty/tvm-recover` and uses `uv` to create `~/.xenoanalyzer/.venvs/tvm` with Python 3.13, capstone, llvmlite, and z3-solver. No checkout is required. For an offline install, build the tools with `python scripts/bootstrap.py` and pass `--from <checkout>`; for a mirror, pass `--url <zip> --sha256 <digest>`. Installed tools and workspaces live under `~/.xenoanalyzer` by default; `XA_HOME` overrides it. Missing tools are reported by `xa doctor` and analysis stages record `NOT_RUN`. The PyPI distribution is `xenoanalyzer`; use `uvx --from xenoanalyzer xa` (or `uvx xenoanalyzer`) after release.
 
 ## Commands
 
@@ -137,7 +134,7 @@ Path resolution order is environment variable > `config/xenoanalyzer.toml` > aut
 |---|---|
 | `XA_HOME` | data root (checkout root; installed default: `~/.xenoanalyzer`) |
 | `XA_WORKSPACES` | workspace root |
-| `XA_FASTDECOMP` / `XA_RUST_ASC` / `XA_VMP_UNPACK` / `XA_UNTHEMIDATOR` / `XA_EMU` | override the corresponding tool path |
+| `XA_MASHBOX_DECOMP` / `XA_RUST_ASC` / `XA_VMP_UNPACK` / `XA_UNTHEMIDATOR` / `XA_EMU` | override the corresponding tool path |
 | `XA_ALLOW_HOST_EXEC=1` | equivalent to `--allow-host-exec` (runs patched images in `devirt verify`) |
 | `XA_SAMPLE_VMP` / `XA_SAMPLE_THEMIDA` / `XA_SAMPLE_TVM` / `XA_SAMPLE_APK` | sample gating for integration tests; missing means `SKIPPED ... NOT_RUN` |
 
@@ -158,7 +155,7 @@ The entry written by the installer:
  "timeout": 600000}
 ```
 
-The installer backs up the existing `mcp.json` as `mcp.json.bak-<timestamp>` and leaves other servers untouched. It does not delete standalone `fast-decomp` / `rust_ASC` entries, but XenoAnalyzer already proxies those capabilities, so mounting both duplicates tools.
+The installer backs up the existing `mcp.json` as `mcp.json.bak-<timestamp>` and leaves other servers untouched. It does not delete standalone `rust_ASC` entries, but XenoAnalyzer already proxies those capabilities, so mounting both duplicates tools.
 
 `uvx` runs from an ephemeral environment. Install persistently with `uv tool install git+https://github.com/Tapirus-Team/XenoAnalyzer` before `xa install mcp`, or pass `--python <interpreter>` to use an existing environment.
 
@@ -204,7 +201,7 @@ Vendored sources are kept unmodified under `3rdparty/` and built into `bin/` by 
 
 | Directory | Upstream | Used for | License |
 |---|---|---|---|
-| `fast-decomp` | [DimitriFourny/fast-decomp](https://github.com/DimitriFourny/fast-decomp) | x86-64 PE/ELF decompiler (`bin/fast-decomp.exe`) | MIT |
+| `mashbox-decomp` | [mashbox-labs/mashbox-decomp](https://github.com/mashbox-labs/mashbox-decomp) | multi-arch PE/ELF/Mach-O decompiler (`bin/mashbox-decomp.exe`) | MIT |
 | `rust_ASC` | [MG1937/rust_ASC](https://github.com/MG1937/rust_ASC) | stateless APK/DEX decompiler and xref search (`bin/rust_ASC.exe`) | Apache-2.0 |
 | `rust_ASC/radguard` | [MG1937/radguard](https://github.com/MG1937/radguard) | APK-wide DEX pseudocode export | Apache-2.0 |
 | `tvm-recover` | [NeuroSaki987/tvm-recover](https://github.com/NeuroSaki987/tvm-recover) | Tencent VM `.tvm0` devirtualizer (`.venvs/tvm`) | MIT |
@@ -224,13 +221,6 @@ Vendored sources are kept unmodified under `3rdparty/` and built into `bin/` by 
 | [`unicorn`](https://github.com/unicorn-engine/unicorn) | `>=2.1,<3` | 32-bit and fallback emulation | GPL-2.0 |
 | [`pytest`](https://github.com/pytest-dev/pytest) (dev) | `>=8` | tests | MIT |
 
-### Auto-downloaded external components
-
-| Component | Used for | License |
-|---|---|---|
-| [Ghidra](https://github.com/NationalSecurityAgency/ghidra) 12.1.2 | PE32 decompilation backend (`native_decompile` for PE32) | Apache-2.0 |
-| [Eclipse Temurin JDK 21](https://github.com/adoptium/temurin21-binaries) | JVM for the Ghidra backend when no JDK 21+ is installed | GPL-2.0 with Classpath Exception |
-
 ### Licensing notes
 
 - `vmp-lazy-unpack` and `x86rc-emu` are **PolyForm Noncommercial 1.0.0**: noncommercial use only. Commercial use requires a separate license from the upstream author (see `COMMERCIAL.md` in each repository).
@@ -244,14 +234,13 @@ XenoAnalyzer is a thin orchestration layer over other people's work. The adapter
 
 Thanks to:
 
-- **DimitriFourny** for `fast-decomp`, whose whole-program x86-64 pseudocode makes the native path practical.
+- **MASHBOX Labs** for `mashbox-decomp`, whose multi-arch pseudocode makes the native path practical.
 - **MG1937** for `rust_ASC` (the Rust implementation of `MG1937/ASC`) and `radguard`, which reimplements the DAD engine design from [Androguard](https://github.com/androguard/androguard) in Rust.
 - **NeuroSaki987** for `tvm-recover` and its published Tencent VM research.
 - **x86rc** for `unthemidator`, `vmp-lazy-unpack`, and `x86rc-emu`, which cover the Themida and VMProtect paths.
 - **VirusTotal** for YARA-X, and the YARA community for the rule language and tooling.
 - The **LIEF**, **Capstone**, **Unicorn**, **MCP Python SDK**, and **pytest** maintainers and contributors.
 - **Roboto** (Apache-2.0) for the outlined wordmark glyphs.
-- **NSA** for Ghidra and **Adoptium** for Temurin, both used by the PE32 backend.
 
 Upstream disclaimers apply: these are research tools intended for authorized security research, interoperability analysis, and education. Use them only in environments and on samples you are authorized to analyze.
 
@@ -308,7 +297,7 @@ flowchart LR
 
 | feature | 依赖 | 缺失时 |
 |---|---|---|
-| `native_decompile` | `bin/fast-decomp.exe` | 原生 stage 记 `NOT_RUN` |
+| `native_decompile` | `bin/mashbox-decomp.exe` | 原生 stage 记 `NOT_RUN` |
 | `emu_pe` | `bin/xa-emu.exe` + catalog | xa-emu 的 PE 模拟不可用（code 模式仍可用）；PE32 与 unsupported 回退到 unicorn |
 | `emu_unicorn` | `unicorn` Python 绑定 | PE32、`--bits 32` 与 unsupported 回退记 `NOT_RUN` |
 | `pe_unpack_vmp` | `bin/vmp-unpack.exe` + `3rdparty/vmp-lazy-unpack/catalog/{catalog.json,ntdll.dll}` | VMP stage 记 `NOT_RUN` |
@@ -322,7 +311,6 @@ flowchart LR
 - 目前仅支持 Windows x64；macOS/Linux 暂不支持。Python 3.12+ 与 `uv`；构建脚本为 Python，但 native 工具链仍需要 MSVC。
 - Rust 工具链与 CMake/MSVC，用于构建 3rdparty 二进制（`scripts/build_tools.py`）。
 - Git 子模块：APK 后端在 `3rdparty/rust_ASC` 下钉住 `radguard`。
-- Ghidra PE32 后端需要 JDK 21+；没有合适 JDK 时，首次 PE32 反编译会自动下载 Temurin 21 到 `tools/jdk/`。
 
 ## 安装
 
@@ -350,17 +338,15 @@ uv tool install git+https://github.com/Tapirus-Team/XenoAnalyzer
 xa install mcp
 ```
 
-`uvx` 安装 Python CLI、内置 skill 与 protector 规则，native 工具链与 TVM 运行时不在 wheel 里。安装仓库中固定的 Windows x64 bundle：
+`uvx` 安装 Python CLI、内置 skill 与 protector 规则，native 工具链与 TVM 运行时不在 wheel 里。安装 GitHub Release 中固定的 Windows x64 bundle：
 
 ```powershell
 uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install tools
-uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install ghidra
 uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install tools --check
-uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install ghidra --check
 uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa doctor --json
 ```
 
-`xa install tools` 会从本仓库下载 bundle，校验固定的 SHA-256，再把二进制与 catalog 复制到 `~/.xenoanalyzer/bin`。同一 bundle 还带 `tvm-recover` 源码：安装器复制到 `~/.xenoanalyzer/3rdparty/tvm-recover`，并用 `uv` 创建 `~/.xenoanalyzer/.venvs/tvm`（Python 3.13 + capstone + llvmlite + z3-solver）。`xa install ghidra` 下载固定的 Ghidra 12.1.2 与 Temurin 21 到 `~/.xenoanalyzer/tools/ghidra` 与 `~/.xenoanalyzer/tools/jdk`（显式安装即使系统已有 JDK 也会下载 Temurin；运行时仍优先用系统 JDK 21+）；不预装时，第一次 PE32 反编译会自动下载。不需要源码 checkout。离线安装可先执行 `python scripts/bootstrap.py` 构建，再传 `--from <checkout>`；自定义镜像用 `--url <zip> --sha256 <digest>`。安装后的工具与 workspace 默认在 `~/.xenoanalyzer`，可用 `XA_HOME` 覆盖。缺失的工具由 `xa doctor` 报告，分析 stage 记 `NOT_RUN`。PyPI 分发包名是 `xenoanalyzer`；发布后用 `uvx --from xenoanalyzer xa`（或 `uvx xenoanalyzer`）。
+`xa install tools` 会从 GitHub Release 下载 bundle，校验固定的 SHA-256，再把二进制与 catalog 复制到 `~/.xenoanalyzer/bin`。同一 bundle 还带 `tvm-recover` 源码：安装器复制到 `~/.xenoanalyzer/3rdparty/tvm-recover`，并用 `uv` 创建 `~/.xenoanalyzer/.venvs/tvm`（Python 3.13 + capstone + llvmlite + z3-solver）。不需要源码 checkout。离线安装可先执行 `python scripts/bootstrap.py` 构建，再传 `--from <checkout>`；自定义镜像用 `--url <zip> --sha256 <digest>`。安装后的工具与 workspace 默认在 `~/.xenoanalyzer`，可用 `XA_HOME` 覆盖。缺失的工具由 `xa doctor` 报告，分析 stage 记 `NOT_RUN`。PyPI 分发包名是 `xenoanalyzer`；发布后用 `uvx --from xenoanalyzer xa`（或 `uvx xenoanalyzer`）。
 
 ## 常用命令
 
@@ -398,7 +384,7 @@ uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa doctor --json
 |---|---|
 | `XA_HOME` | 数据根目录（源码仓库根；安装后默认 `~/.xenoanalyzer`） |
 | `XA_WORKSPACES` | workspace 根目录 |
-| `XA_FASTDECOMP` / `XA_RUST_ASC` / `XA_VMP_UNPACK` / `XA_UNTHEMIDATOR` / `XA_EMU` | 覆盖对应工具路径 |
+| `XA_MASHBOX_DECOMP` / `XA_RUST_ASC` / `XA_VMP_UNPACK` / `XA_UNTHEMIDATOR` / `XA_EMU` | 覆盖对应工具路径 |
 | `XA_ALLOW_HOST_EXEC=1` | 等价 `--allow-host-exec`（`devirt verify` 运行补丁镜像） |
 | `XA_SAMPLE_VMP` / `XA_SAMPLE_THEMIDA` / `XA_SAMPLE_TVM` / `XA_SAMPLE_APK` | 集成测试样本门控；缺失时 `SKIPPED ... NOT_RUN` |
 
@@ -419,7 +405,7 @@ uv run xa install mcp             # 写 ~/.omp/agent/mcp.json
  "timeout": 600000}
 ```
 
-安装器会先备份 `mcp.json` 为 `mcp.json.bak-<timestamp>`，其它 server 原样保留。它不会删除独立的 `fast-decomp` / `rust_ASC` 条目，但 XenoAnalyzer 已代理同样能力，重复挂载会得到重复工具。
+安装器会先备份 `mcp.json` 为 `mcp.json.bak-<timestamp>`，其它 server 原样保留。它不会删除独立的 `rust_ASC` 条目，但 XenoAnalyzer 已代理同样能力，重复挂载会得到重复工具。
 
 `uvx` 运行在临时环境里。执行 `xa install mcp` 前请先用 `uv tool install git+https://github.com/Tapirus-Team/XenoAnalyzer` 持久安装，或用 `--python <interpreter>` 指定已有解释器。
 
@@ -465,7 +451,7 @@ tests/             单元测试与样本门控集成测试
 
 | 目录 | 上游 | 用途 | 许可证 |
 |---|---|---|---|
-| `fast-decomp` | [DimitriFourny/fast-decomp](https://github.com/DimitriFourny/fast-decomp) | x86-64 PE/ELF 反编译器（`bin/fast-decomp.exe`） | MIT |
+| `mashbox-decomp` | [mashbox-labs/mashbox-decomp](https://github.com/mashbox-labs/mashbox-decomp) | 多架构 PE/ELF/Mach-O 反编译器（`bin/mashbox-decomp.exe`） | MIT |
 | `rust_ASC` | [MG1937/rust_ASC](https://github.com/MG1937/rust_ASC) | 无状态 APK/DEX 反编译与交叉引用搜索（`bin/rust_ASC.exe`） | Apache-2.0 |
 | `rust_ASC/radguard` | [MG1937/radguard](https://github.com/MG1937/radguard) | 全 APK DEX 伪代码导出 | Apache-2.0 |
 | `tvm-recover` | [NeuroSaki987/tvm-recover](https://github.com/NeuroSaki987/tvm-recover) | 腾讯 VM `.tvm0` 反虚拟化（`.venvs/tvm`） | MIT |
@@ -485,13 +471,6 @@ tests/             单元测试与样本门控集成测试
 | [`unicorn`](https://github.com/unicorn-engine/unicorn) | `>=2.1,<3` | 32 位与回退模拟执行 | GPL-2.0 |
 | [`pytest`](https://github.com/pytest-dev/pytest)（开发） | `>=8` | 测试 | MIT |
 
-### 自动下载的外部组件
-
-| 组件 | 用途 | 许可证 |
-|---|---|---|
-| [Ghidra](https://github.com/NationalSecurityAgency/ghidra) 12.1.2 | PE32 反编译后端（PE32 的 `native_decompile`） | Apache-2.0 |
-| [Eclipse Temurin JDK 21](https://github.com/adoptium/temurin21-binaries) | 未安装 JDK 21+ 时供 Ghidra 后端使用 | GPL-2.0 with Classpath Exception |
-
 ### 许可证说明
 
 - `vmp-lazy-unpack` 与 `x86rc-emu` 使用 **PolyForm Noncommercial 1.0.0**：仅限非商业用途。商业使用需向上游作者单独取得许可（见各仓库的 `COMMERCIAL.md`）。
@@ -505,14 +484,13 @@ XenoAnalyzer 是在他人工作之上的编排层。`src/xenoanalyzer/tools/` �
 
 感谢：
 
-- **DimitriFourny** 的 `fast-decomp`：整程序 x86-64 伪代码让原生路径变得可用。
+- **MASHBOX Labs** 的 `mashbox-decomp`：多架构伪代码让原生路径变得可用。
 - **MG1937** 的 `rust_ASC`（`MG1937/ASC` 的 Rust 实现）与 `radguard`：后者用 Rust 复刻了 [Androguard](https://github.com/androguard/androguard) 的 DAD 引擎设计。
 - **NeuroSaki987** 的 `tvm-recover` 及其公开的腾讯 VM 研究。
 - **x86rc** 的 `unthemidator`、`vmp-lazy-unpack` 与 `x86rc-emu`：覆盖 Themida 与 VMProtect 路径。
 - **VirusTotal** 的 YARA-X，以及 YARA 社区提供的规则语言与工具链。
 - **LIEF**、**Capstone**、**Unicorn**、**MCP Python SDK**、**pytest** 的维护者与贡献者。
 - **Roboto**（Apache-2.0）：字标轮廓。
-- **NSA** 的 Ghidra 与 **Adoptium** 的 Temurin，二者支撑 PE32 后端。
 
 上游免责声明同样适用：这些工具面向授权的安全研究、互操作分析与教育；只在你有权分析的环境和样本上使用。
 

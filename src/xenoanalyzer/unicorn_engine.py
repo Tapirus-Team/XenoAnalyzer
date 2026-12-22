@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import struct
+import sys
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -126,6 +127,96 @@ _GPR64 = (
 )
 
 
+_VEH_INSTALLED = False
+_VEH_CALLBACK: Any = None
+
+
+def _ensure_windows_veh() -> None:
+    """Commit Unicorn's reserved JIT pages before faulthandler sees the AV."""
+    global _VEH_INSTALLED, _VEH_CALLBACK
+    if sys.platform != "win32" or _VEH_INSTALLED:
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    class _ExceptionRecord(ctypes.Structure):
+        _fields_ = [
+            ("ExceptionCode", wintypes.DWORD),
+            ("ExceptionFlags", wintypes.DWORD),
+            ("ExceptionRecord", ctypes.c_void_p),
+            ("ExceptionAddress", ctypes.c_void_p),
+            ("NumberParameters", wintypes.DWORD),
+            ("_pad", wintypes.DWORD),
+            ("ExceptionInformation", ctypes.c_void_p * 15),
+        ]
+
+    class _ExceptionPointers(ctypes.Structure):
+        _fields_ = [
+            ("ExceptionRecord", ctypes.POINTER(_ExceptionRecord)),
+            ("ContextRecord", ctypes.c_void_p),
+        ]
+
+    class _MemoryBasicInformation(ctypes.Structure):
+        _fields_ = [
+            ("BaseAddress", ctypes.c_void_p),
+            ("AllocationBase", ctypes.c_void_p),
+            ("AllocationProtect", wintypes.DWORD),
+            ("PartitionId", wintypes.WORD),
+            ("_pad", wintypes.WORD),
+            ("RegionSize", ctypes.c_size_t),
+            ("State", wintypes.DWORD),
+            ("Protect", wintypes.DWORD),
+            ("Type", wintypes.DWORD),
+        ]
+
+    virtual_query = kernel32.VirtualQuery
+    virtual_query.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(_MemoryBasicInformation),
+        ctypes.c_size_t,
+    ]
+    virtual_query.restype = ctypes.c_size_t
+    virtual_alloc = kernel32.VirtualAlloc
+    virtual_alloc.argtypes = [ctypes.c_void_p, ctypes.c_size_t, wintypes.DWORD, wintypes.DWORD]
+    virtual_alloc.restype = ctypes.c_void_p
+    add_handler = kernel32.AddVectoredExceptionHandler
+    add_handler.argtypes = [wintypes.ULONG, ctypes.c_void_p]
+    add_handler.restype = ctypes.c_void_p
+
+    def _handler(exception_pointers: Any) -> int:
+        try:
+            record = exception_pointers.contents.ExceptionRecord.contents
+            if record.ExceptionCode != 0xC0000005 or record.NumberParameters < 2:
+                return 0
+            fault = int(record.ExceptionInformation[1])
+            info = _MemoryBasicInformation()
+            if not virtual_query(fault, ctypes.byref(info), ctypes.sizeof(info)):
+                return 0
+            if (
+                info.State != 0x2000  # MEM_RESERVE
+                or info.Type != 0x20000  # MEM_PRIVATE
+                or info.AllocationProtect != 0x40  # PAGE_EXECUTE_READWRITE
+                or info.RegionSize < 16 * 1024 * 1024
+            ):
+                return 0
+            base = fault & ~0xFFF
+            end = (info.BaseAddress or 0) + info.RegionSize
+            size = min(4 * 1024 * 1024, end - base)
+            if virtual_alloc(base, size, 0x1000, 0x40):  # MEM_COMMIT, PAGE_EXECUTE_READWRITE
+                return -1  # EXCEPTION_CONTINUE_EXECUTION
+        except Exception:
+            pass
+        return 0  # EXCEPTION_CONTINUE_SEARCH
+
+    callback = ctypes.CFUNCTYPE(ctypes.c_long, ctypes.POINTER(_ExceptionPointers))(_handler)
+    if add_handler(1, ctypes.cast(callback, ctypes.c_void_p)) is None:
+        return
+    _VEH_CALLBACK = callback
+    _VEH_INSTALLED = True
+
+
 def available() -> bool:
     return importlib.util.find_spec("unicorn") is not None
 
@@ -196,6 +287,7 @@ def run(
 ) -> dict:
     """Run one emulation and return a payload shaped like xa-emu's RunReport."""
     require_available()
+    _ensure_windows_veh()
     args = list(args or [])
     regs = dict(regs or {})
     watch_regs = list(watch_regs or [])

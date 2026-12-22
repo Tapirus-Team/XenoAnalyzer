@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -403,22 +405,41 @@ def test_diff_accepts_explicit_dump_flag(ws, toolchain):
     assert result["ok"] is True
 
 
+def test_cli_emu_exit_codes(ws):
+    from xenoanalyzer.cli import main
+
+    base = [
+        "query",
+        "emu",
+        "run",
+        "--ws",
+        str(ws.root),
+        "--param",
+        "mode=code",
+        "--param",
+        "base=0x1000",
+    ]
+    assert main(base + ["--param", f"code={FIXTURES / 'mov_rax_42.bin'}"]) == 0
+    assert main(base + ["--param", f"code={FIXTURES / 'ud2.bin'}"]) == 3
+
+
 def test_cli_auto_keeps_xaemu_for_x64(ws):
     from xenoanalyzer.cli import main
 
     assert (
         main(
             [
+                "query",
                 "emu",
                 "run",
                 "--ws",
                 str(ws.root),
-                "--mode",
-                "code",
-                "--code",
-                str(FIXTURES / "mov_rax_42.bin"),
-                "--base",
-                "0x1000",
+                "--param",
+                "mode=code",
+                "--param",
+                f"code={FIXTURES / 'mov_rax_42.bin'}",
+                "--param",
+                "base=0x1000",
             ]
         )
         == 0
@@ -430,4 +451,46 @@ def test_cli_auto_keeps_xaemu_for_x64(ws):
 def test_cli_unicorn_pe_run(pe32_ws):
     from xenoanalyzer.cli import main
 
-    assert main(["emu", "run", "--ws", str(pe32_ws.root), "--mode", "pe", "--engine", "unicorn"]) == 0
+    assert (
+        main(
+            [
+                "query",
+                "emu",
+                "run",
+                "--ws",
+                str(pe32_ws.root),
+                "--param",
+                "mode=pe",
+                "--param",
+                "engine=unicorn",
+            ]
+        )
+        == 0
+    )
+
+
+def test_faulthandler_enabled_without_unicorn_access_violation_noise():
+    script = (
+        "import faulthandler\n"
+        "from xenoanalyzer import unicorn_engine\n"
+        "assert faulthandler.is_enabled()\n"
+        "result = unicorn_engine.run(\n"
+        "    mode='code',\n"
+        f"    code={str(FIXTURES / 'mov_eax_42.bin')!r},\n"
+        "    image=None, base=0x1000, bits=32, start=None, until=None,\n"
+        "    args=None, regs=None, max_steps=10, timeout_ms=1000,\n"
+        "    stack=None, trace_path=None, dump_path=None, watch_writes=False,\n"
+        "    watch_regs=None, reads_path=None, writes_path=None,\n"
+        ")\n"
+        "assert result['stop_reason'] == 'exit'\n"
+        "assert result['return_value'] == '0x2a'\n"
+        "assert faulthandler.is_enabled()\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-X", "faulthandler", "-c", script],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "Windows fatal exception" not in proc.stderr

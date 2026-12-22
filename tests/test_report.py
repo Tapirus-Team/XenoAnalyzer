@@ -144,7 +144,7 @@ def test_report_can_be_rerendered(tmp_path):
     assert first["ok"] is True, first["problems"]
     assert second["ok"] is True, second["problems"]
     text = ws.artifact_path(report.REPORT_REL).read_text(encoding="utf-8")
-    assert "reports/report.md" not in text.split("## 8. Evidence")[1]
+    assert "reports/report.md" not in text.split("## 9. Evidence")[1]
 
 
 def test_report_points_at_the_traced_oep(tmp_path):
@@ -179,11 +179,44 @@ def test_report_documents_how_the_pipeline_works(tmp_path):
     report.build(ws)
 
     text = ws.artifact_path(report.REPORT_REL).read_text(encoding="utf-8")
-    assert text.index("## 10. How this analysis is produced") > text.index("## 1. Protection diagnosis")
-    section = text.split("## 10. How this analysis is produced")[1]
-    for anchor in ("manifest.json", "verification.result", "GateError", "src/xenoanalyzer/tools/", "verify_evidence"):
+    assert "## 5. Capabilities & security checks" in text
+    assert "## 9. Evidence" in text
+    assert "## 11. How this analysis is produced" in text
+    assert text.index("## 11. How this analysis is produced") > text.index("## 1. Protection diagnosis")
+    section = text.split("## 11. How this analysis is produced")[1]
+    for anchor in ("manifest.json", "verification.result", "GateError", "src/xenoanalyzer/tools/", "verify_evidence", "core 1.0"):
         assert anchor in section
     assert "not a pass" in section
+
+
+def test_custom_report_section_renders_in_order(tmp_path):
+    from xenoanalyzer.registry import Registry, ReportSectionSpec, ToolflowPlugin
+
+    ws = _ws(tmp_path, pe_gnu_marker())
+    registry = Registry.load(include_entry_points=False, include_toml=False)
+    registry.register(
+        ToolflowPlugin(
+            name="custom-section-test",
+            version="1.0",
+            report_sections=(
+                ReportSectionSpec(
+                    id="custom",
+                    order=35,
+                    title="Custom probe section",
+                    render=lambda ws, stages, reg: ["- custom probe line", ""],
+                ),
+            ),
+        )
+    )
+
+    text = report.render(ws, registry=registry)
+
+    assert "## 4. Custom probe section" in text
+    assert "- custom probe line" in text
+    assert text.index("## 3. Devirtualization (TVM)") < text.index("## 4. Custom probe section")
+    assert text.index("## 4. Custom probe section") < text.index("## 5. Native decompilation")
+    assert "## 10. Evidence" in text
+    assert "## 12. How this analysis is produced" in text
 
 
 def test_report_opens_with_sample_findings(tmp_path):

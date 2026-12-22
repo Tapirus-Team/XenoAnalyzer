@@ -15,6 +15,8 @@ STAGE_FD_ANNOTATE = "decompile:annotate"
 STAGE_APK_RECON = "apk:recon"
 STAGE_APK_EXTRACT = "apk:extract"
 STAGE_APK_DECOMPILE = "apk:decompile"
+STAGE_APK_AUDIT = "apk:audit"
+STAGE_CAPABILITIES = "capabilities"
 STAGE_EMU = "emu:run"
 STAGE_YARA_SUGGEST = "yara:suggest"
 STAGE_YARA_COMPILE = "yara:compile"
@@ -24,26 +26,16 @@ STAGE_REPORT = "report"
 STATUSES = frozenset({"ok", "partial", "failed", "skipped", "not_run"})
 RESULTS = frozenset({"pass", "fail", "not_run"})
 
-TOOLS: dict[str, str] = {
-    STAGE_TRIAGE: "xenoanalyzer.triage",
-    STAGE_TRIAGE_DUMP: "xenoanalyzer.triage",
-    STAGE_STRINGS: "xenoanalyzer.strings",
-    STAGE_UNPACK_VMP: "vmp-unpack",
-    STAGE_UNPACK_THEMIDA: "unthemidator",
-    STAGE_DEVIRT_SCAN: "tvm-recover",
-    STAGE_DEVIRT_RUN: "tvm-recover",
-    STAGE_DEVIRT_VERIFY: "tvm-recover",
-    STAGE_FD_OPEN: "fast-decomp",
-    STAGE_FD_ANNOTATE: "fast-decomp",
-    STAGE_APK_RECON: "rust_ASC",
-    STAGE_APK_EXTRACT: "zipfile",
-    STAGE_APK_DECOMPILE: "rust_ASC",
-    STAGE_EMU: "xa-emu",
-    STAGE_YARA_SUGGEST: "yara-x",
-    STAGE_YARA_COMPILE: "yara-x",
-    STAGE_YARA_VALIDATE: "yara-x",
-    STAGE_REPORT: "xenoanalyzer.report",
-}
+# Populated by Registry.register from built-in stage specs.
+TOOLS: dict[str, str] = {}
+
+
+def tool_for_stage(stage_id: str, registry=None) -> str:
+    if registry is not None:
+        spec = registry.stage(stage_id)
+        if spec is not None:
+            return spec.tool
+    return TOOLS.get(stage_id, "xenoanalyzer")
 
 
 def latest_stage(manifest: dict, stage_id: str) -> dict | None:

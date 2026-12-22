@@ -119,16 +119,34 @@ def test_rwx_section_is_evidence_only():
     assert route_of(shape)[0] == "native-x64"
 
 
-def test_pe32_route_points_at_ghidra():
+def test_pe32_route_uses_mashbox():
     route, note = route_of(parsed([section(".text")], arch="x86"))
-    assert route == "native-other"
-    assert "ghidra" in note
+    assert route == "native-x86"
+    assert note is None
 
 
-def test_arm64_route_carries_handoff_note():
+def test_arm64_route_goes_native_arm64():
     route, note = route_of(parsed([section(".text")], arch="aarch64"))
-    assert route == "native-other"
-    assert "hand off" in note
+    assert route == "native-arm64"
+    assert note is None
+
+
+def test_macho_header_parses_and_routes_arm64(tmp_path):
+    blob = tmp_path / "mini.macho"
+    blob.write_bytes(
+        bytes.fromhex("cffaedfe0c000001000000000200000000000000000000000000000000000000")
+    )
+    result = triage.analyze(blob)
+    assert result["format"] == "Mach-O"
+    assert result["arch"] == "aarch64"
+    assert result["parse_ok"] is True
+    assert result["recommended_route"] == "native-arm64"
+
+
+def test_java_class_is_not_mistaken_for_macho(tmp_path):
+    blob = tmp_path / "Example.class"
+    blob.write_bytes(b"\xca\xfe\xba\xbe\x00\x00\x00\x3d" + b"\x00" * 16)
+    assert triage.sniff_format(blob) == "unknown"
 
 
 def test_apk_route():

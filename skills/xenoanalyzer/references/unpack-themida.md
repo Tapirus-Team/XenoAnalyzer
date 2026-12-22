@@ -14,6 +14,7 @@
 
 ```powershell
 uv run xa doctor --json | jq .features.pe_unpack_themida
+uv run xa catalog --json | jq '.backends.unpack'
 ```
 
 `bin/` 下需要 `unthemidator.exe` 以及 `catalog.json` / `catalog_32.json`（工具从 cwd 读取）。
@@ -21,21 +22,22 @@ uv run xa doctor --json | jq .features.pe_unpack_themida
 ## 工作流
 
 ```powershell
-uv run xa triage --ws <ws> --json                         # recommended_route == "themida"
-uv run xa unpack --ws <ws> --tool themida --json           # WinLicense 加 --license-file <path>
+uv run xa stage triage --ws <ws> --json                               # recommended_route == "themida"
+uv run xa stage unpack:themida --ws <ws> --json                        # WinLicense 加 --param license_file=<path>
 uv run xa status --ws <ws> --json
-jq . artifacts/unpack/themida/<stem>.vms.json              # VM 入口列表
-uv run xa fd info --ws <ws> --json                         # 仅 x86-64 dump
+jq . artifacts/unpack/themida/<stem>.vms.json                          # VM 入口列表
+uv run xa query decompile info --ws <ws> --json                        # 仅 x86-64 dump
 ```
 
-MCP 等价：`xa_unpack`（`tool="themida"`）→ `xa_status` → `xa_fd`。
+MCP 等价：`xa_stage(ws_path, "unpack:themida")` → `xa_workspace(op="status")` → `xa_query(domain="decompile", ...)`。
 
 ## 门禁
 
 - dump 可重新解析、入口落在可执行节，且 `vms.json` 是合法 JSON 数组（每项含地址/来源节）才算 PASS。
 - `verification.gate == "unpack.dump"`；失败即 FAIL，不换工具重试。
-- PE32 dump 交给 `xa fd`，由它自动分派 Ghidra；不要手工调 fast-decomp；导入/反编译失败记 `NOT_RUN`。
+- PE32 dump 交给 `decompile:open`（默认 mashbox-decomp）；导入/反编译失败记 `NOT_RUN`。
 - VM 入口只作为“待还原位置”写进报告，不得写成“已还原”。
+- `pe_unpack_themida=false` 或非 PE 样本记 `NOT_RUN`（`unpack.true_unavailable`/`unpack.format`）。
 
 ## 常见坑
 
