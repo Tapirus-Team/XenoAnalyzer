@@ -1,0 +1,230 @@
+{
+  "schema": 1,
+  "session_id": "ses-20261222-205447-5c0cd2",
+  "sample_sha256": "85f846ad0637f89111b288617065e8e9c48a74ba53e5ff2c7f1b884385a0279d",
+  "goal": "分析样本入口点并总结机制、证据与局限",
+  "route": "native-x64",
+  "playbook": "native",
+  "questions": [
+    {
+      "id": "Q1",
+      "question": "样本入口点 0x140001000 实际做什么？机制、证据与局限是什么？",
+      "scope": "sample/pe-gnu-marker.exe (sha256 85f846ad...), entry VA 0x140001000 / RVA 0x1000",
+      "success_criteria": "入口路径的指令级证据 + 反编译文本 + 可复现的仿真结果相互一致；并说明未覆盖的部分",
+      "stop_condition": "入口路径完全追踪且复现（或记录仿真/静态局限）",
+      "status": "open",
+      "answer": "入口是 11 字节桩：48 83 ec 28 / 31 c0 / 48 83 c4 28 / c3，即 `return 0;`；仿真 4 步 exit、rax=0、无写内存、多次 trace 一致；入口之后 .text 全零；映像为最小夹具 PE，唯一标识 XA_UNIQUE_MARKER_7f3c9a1e 位于 25 字节 overlay。"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "该样本是测试/标记类夹具 PE，而非具有真实载荷的恶意软件；入口桩的存在意义是提供可确定复现的仿真/反编译基线。",
+      "status": "confirmed",
+      "note": null
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-1",
+      "summary": "入口桩 `return 0`（4 条指令，11 字节）",
+      "category": "OBSERVED",
+      "confidence": "high",
+      "addresses": [],
+      "evidence": [
+        {
+          "kind": "artifact",
+          "ref": "artifacts/decompile/inventory.json",
+          "note": "sub_140001000, 11 bytes, 4 instructions, decompiled to `return 0;`"
+        },
+        {
+          "kind": "artifact",
+          "ref": "sample/pe-gnu-marker.exe",
+          "note": "hex at raw 1024 (RVA 0x1000): 48 83 ec 28 31 c0 48 83 c4 28 c3"
+        },
+        {
+          "kind": "stage",
+          "ref": "decompile:open",
+          "note": "1 function, 1 decompiled, EntryPoint (High confidence)"
+        }
+      ],
+      "verification": {
+        "status": "unverified",
+        "checked_by": null,
+        "note": null,
+        "checked_evidence": []
+      },
+      "created_by": "freehand",
+      "created_at": "2026-12-22T20:55:30+08:00"
+    },
+    {
+      "id": "F-2",
+      "summary": "仿真 4 步 exit，rax=0，确定性可复现",
+      "category": "OBSERVED",
+      "confidence": "high",
+      "addresses": [],
+      "evidence": [
+        {
+          "kind": "artifact",
+          "ref": "artifacts/emu/run-20261222-205515/result.json",
+          "note": "steps=4, stop_reason=exit, return_value=0x0, writes=0, read_entries=1, non_deterministic=false"
+        },
+        {
+          "kind": "artifact",
+          "ref": "artifacts/emu/run-20261222-205515/trace.jsonl",
+          "note": "4 条 trace，sha256 cf23ad70... 与 run-20261222-204156 一致"
+        },
+        {
+          "kind": "stage",
+          "ref": "emu:run",
+          "note": "diff run-20261222-204156 vs -2 identical; 本次查询 run-20261222-205515 再次复现"
+        }
+      ],
+      "verification": {
+        "status": "unverified",
+        "checked_by": null,
+        "note": null,
+        "checked_evidence": []
+      },
+      "created_by": "freehand",
+      "created_at": "2026-12-22T20:55:30+08:00"
+    },
+    {
+      "id": "F-3",
+      "summary": "映像为最小 PE 夹具，唯一标识在 25 字节 overlay",
+      "category": "OBSERVED",
+      "confidence": "high",
+      "addresses": [],
+      "evidence": [
+        {
+          "kind": "artifact",
+          "ref": "artifacts/strings.json",
+          "note": "7 条 ascii 字符串，其中 1 条 unique marker"
+        },
+        {
+          "kind": "artifact",
+          "ref": "artifacts/yara/validation.json",
+          "note": "XA_pe_gnu_marker_str_1 命中 offset 5120 len 25"
+        },
+        {
+          "kind": "artifact",
+          "ref": "artifacts/triage.json",
+          "note": "0 imports, 0 exports, no TLS, no resources, overlay_size 25, 8 sections"
+        },
+        {
+          "kind": "stage",
+          "ref": "triage",
+          "note": "PE x86-64, 8 sections, 0 imports"
+        }
+      ],
+      "verification": {
+        "status": "unverified",
+        "checked_by": null,
+        "note": null,
+        "checked_evidence": []
+      },
+      "created_by": "freehand",
+      "created_at": "2026-12-22T20:55:30+08:00"
+    },
+    {
+      "id": "F-4",
+      "summary": "iat-obfuscation 候选无实证支持（仅“无导入”启发式）",
+      "category": "DERIVED",
+      "confidence": "medium",
+      "addresses": [],
+      "evidence": [
+        {
+          "kind": "artifact",
+          "ref": "artifacts/triage.json",
+          "note": "candidate iat-obfuscation(medium) 证据仅为 'no imports'"
+        },
+        {
+          "kind": "artifact",
+          "ref": "artifacts/emu/run-20261222-205515/trace.jsonl",
+          "note": "trace 中无间接调用/内存解引用"
+        },
+        {
+          "kind": "artifact",
+          "ref": "artifacts/capabilities/capa.json",
+          "note": "rules/attacks/mbc 均为空；未通过 DEP/ASLR/签名检查"
+        }
+      ],
+      "verification": {
+        "status": "unverified",
+        "checked_by": null,
+        "note": null,
+        "checked_evidence": []
+      },
+      "created_by": "freehand",
+      "created_at": "2026-12-22T20:55:30+08:00"
+    }
+  ],
+  "leads": [],
+  "negative_results": [
+    {
+      "scope": ".text 512 字节原始数据（sample/pe-gnu-marker.exe raw 1024..1535）+ xa-emu 单步仿真 artifacts/emu/run-20261222-202001/result.json",
+      "query": "从 0x14000100b 起是否还存在代码/数据？.text 是否存在第二段逻辑？",
+      "result": ".text 入口之后为全零填充；从 0x14000100b 仿真第 1 步访问 0x0 失败（no further code）",
+      "author": "freehand"
+    }
+  ],
+  "recorded_tool_calls": [
+    "call_03_4a3LkawODOkh0vCkmNel7309",
+    "call_01_nnO3EWnEt2gMnFnDIo2g0446",
+    "call_02_I8GrQyO5iJwQ3xXPClC18257",
+    "call_06_FQK7RL9Oxp4ZIqdu1RD66451",
+    "call_00_Z0tZbcDgFyeDJ1Asm9hA7048",
+    "call_01_b99OWmKxm2f2cB1Fr4SB9292",
+    "call_06_podU5MpGRtjJOVbjJdIT9310",
+    "call_04_lxk7x57jvuIiOjH73hxz9483",
+    "call_00_3wn1YB9XjhCTUipiboEi1366",
+    "call_02_cYaEPb1BROJbucHiULc11480",
+    "call_01_VatFeRbRNEoKcQkRVf6Y5214",
+    "call_01_nezy4rO8PwBpUL9uhQm18663",
+    "call_00_0fwJYG3t0m1BQDX8UJmz7927",
+    "call_01_ET_OPrHxfi85kjG2VCq7LtH2679",
+    "call_03_voUlSXbCCbK0KgX3lNAc4436",
+    "call_00_wQKfo8gEC3PVjYHwNfjS2039",
+    "call_01_BFddXYDVYIGkFoJWBX2f6277",
+    "call_03_JUJWELM6ewBRkZYtnSHs0503",
+    "call_02_vOApml1nrgZ6IqlnS73d3185",
+    "call_01_vc2VFgS8obLYdpk2jcuz2572",
+    "call_05_kOSY5x8g5pbpkPSK1Jsh9935",
+    "call_03_vwFFAZDSXeQ7usilus2I3508",
+    "call_03_3oPtaZcgOwk53oCwiDlW9032",
+    "call_01_PZM2ZircnYRfu5olTXCU9700",
+    "call_00_7yQxHeVnNB0qX5hxlJto9715",
+    "call_01_MSXVd6ldh8fm4rxqwrBE1366",
+    "call_01_my3P0nBJLnZeQQHvdw4e7431",
+    "call_01_25QhzGkDp5iH9uk1K5RP4006",
+    "call_00_0tnHDjKEJSfuhbAC2jXZ8603",
+    "call_04_5n9dAGn2c27WC1fDArOw3269",
+    "call_01_vzm2meDrBaBijRIi4eWY2009",
+    "call_02_Zg2aysoGgcMrBR5MLYgK2314",
+    "call_02_a6G8lyEbMEc5TOOxD4qH9653",
+    "call_00_G1RtfrQ337d8OYXL4lXr8895",
+    "call_02_I7bpP4IdOkE9HtaN1qLJ9387",
+    "call_00_U0nJzO89fedXe7LNMCvU6737",
+    "call_00_DFsaupsHGhxvhvMDyrqC1174",
+    "call_03_evAzvThHvthis0rzdrjz8038",
+    "call_01_4hG3kIdblIm4r3FlwoBd1007",
+    "call_00_J9jukfUKD7fzFaliYhHT8551",
+    "call_00_ET_epxzmQGe7vArdfsQOKh97061",
+    "call_05_yvNW4lC8xpmzcQ2nLEXn9977",
+    "call_02_bXgeSLB4dafFTbx1R8SN7511",
+    "call_00_tukNYWiDeLtjMXvWydYY5748",
+    "call_00_Um8ggdAUS07bLZIZet4V2746",
+    "call_01_wLjK9ggpsoF0J1HSduJj6176",
+    "call_00_6ngadejwAbvyPWTzLSSs6386",
+    "call_01_ngVaOPNzN5KVhuDyudtF6131",
+    "call_04_kJ87jy9poLpVocNyMrbg5994",
+    "call_00_mxUWrov4Nef7c0FqHc6i8158",
+    "call_02_6ohjWLe4ydZ5uKMYIKpk5189",
+    "call_01_TMdhrqdjb1YMezpI25Dm2267",
+    "call_00_CyzhLLtYlGw7xIz97nR73271",
+    "call_00_I6QaSbYwKYSVNhmRgemL3019",
+    "call_02_dL7uLsjFpHMZi973V4kX0942",
+    "call_02_IDHkK7XnWu8aW1U0CdKa3506",
+    "call_00_9MeC4SCeET5I4zqIhLh99918"
+  ]
+}

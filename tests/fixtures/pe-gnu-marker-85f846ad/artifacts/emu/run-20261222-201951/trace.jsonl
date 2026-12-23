@@ -1,0 +1,4 @@
+{"seq":1,"rip":"0x140001000","len":4,"bytes":"48 83 ec 28","regs":{"rax":"0x0","rip":"0x140001000","rsp":"0x601feff8"}}
+{"seq":2,"rip":"0x140001004","len":2,"bytes":"31 c0","regs":{"rax":"0x0","rip":"0x140001004","rsp":"0x601fefd0"}}
+{"seq":3,"rip":"0x140001006","len":4,"bytes":"48 83 c4 28","regs":{"rax":"0x0","rip":"0x140001006","rsp":"0x601fefd0"}}
+{"seq":4,"rip":"0x14000100a","len":1,"bytes":"c3","regs":{"rax":"0x0","rip":"0x14000100a","rsp":"0x601feff8"}}

@@ -1,0 +1,79 @@
+{
+  "session_id": "ses-live-ui-test",
+  "driver": "agent",
+  "profile": "auto",
+  "stages_run": [],
+  "stopped_at": "budget.steps",
+  "note": "budget.steps",
+  "next": [
+    {
+      "stage": "yara:compile",
+      "tool": "yara-x",
+      "reason": "compile the draft rules",
+      "required": true
+    }
+  ],
+  "report": "reports/report.md",
+  "transcript": "artifacts/harness/ses-live-ui-test/transcript.jsonl",
+  "exit_code": 0,
+  "failed": false,
+  "extra": {
+    "analysis_report": "reports/analysis.md",
+    "final_response": "Entry point is a 4-instruction stub; overlay holds the marker. Let me record structured questions and initial evidence-backed findings.",
+    "findings": 2,
+    "generated_at": "2026-12-22T20:09:02+08:00",
+    "playbook": "native",
+    "role_stats": [
+      {
+        "input_tokens": 39697,
+        "max_steps": 10,
+        "max_tool_calls": 16,
+        "model": "deepseek-flash",
+        "output_tokens": 9462,
+        "role": "recon",
+        "steps": 5,
+        "stop_reason": "completed",
+        "tool_calls": 10
+      },
+      {
+        "input_tokens": 97556,
+        "max_steps": 18,
+        "max_tool_calls": 30,
+        "model": "deepseek-flash",
+        "output_tokens": 9736,
+        "role": "static",
+        "steps": 8,
+        "stop_reason": "budget.tokens",
+        "tool_calls": 26
+      },
+      {
+        "input_tokens": 215365,
+        "max_steps": 20,
+        "max_tool_calls": 36,
+        "model": "deepseek-flash",
+        "output_tokens": 26045,
+        "role": "orchestrator",
+        "steps": 21,
+        "stop_reason": "budget.steps",
+        "tool_calls": 60
+      },
+      {
+        "input_tokens": 77889,
+        "max_steps": 14,
+        "max_tool_calls": 24,
+        "model": "deepseek-flash",
+        "output_tokens": 2942,
+        "role": "verifier",
+        "steps": 10,
+        "stop_reason": "completed",
+        "tool_calls": 12
+      }
+    ],
+    "route": "native-x64",
+    "stop_reason": "budget.steps",
+    "unverified_findings": 0,
+    "notebook": "artifacts/harness/ses-live-ui-test/notebook.json"
+  },
+  "analysis": "reports/analysis.md",
+  "notebook": "artifacts/harness/ses-live-ui-test/notebook.json"
+}

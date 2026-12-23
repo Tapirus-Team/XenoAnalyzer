@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "session_id": "ses-live-dyn",
+  "sample_sha256": "85f846ad0637f89111b288617065e8e9c48a74ba53e5ff2c7f1b884385a0279d",
+  "goal": "Delegate the dynamic specialist via delegate_specialist to run emulation and confirm the entry point runtime behavior",
+  "route": "native-x64",
+  "playbook": "native",
+  "questions": [
+    {
+      "id": "Q1",
+      "question": "What does the PE entry point actually do at runtime (API calls, memory writes, exit status), and is that behavior consistent with the static entry-point code?",
+      "scope": "PE x86-64 sample sha256 85f846ad..., 1 decompiled function, entry point / OEP",
+      "success_criteria": "An emulation run trace sourced from the dynamic specialist + a recorded emu run id that shows entry-point instruction reachability, any API/import resolution or PEB/loader access, and the stopping condition.",
+      "stop_condition": "Dynamic emulation of the entry point completes and reports resolved imports, memory writes/section state, and termination reason; or emulation fails/halts and the failure mode is documented.",
+      "status": "open",
+      "answer": null
+    }
+  ],
+  "hypotheses": [],
+  "findings": [
+    {
+      "id": "F-1",
+      "summary": "Zero writes, single stack-sentinel read, no import/PEB/TLS/overlay access in the bounded run",
+      "category": "OBSERVED",
+      "confidence": "high",
+      "addresses": [],
+      "evidence": [
+        {
+          "kind": "artifact",
+          "ref": "artifacts/emu/run-20261222-204155/writes.jsonl",
+          "note": "writes=0 in result.json; writes.jsonl is 0 bytes (sha256 e3b0c44298fc..., the empty-file digest)"
+        },
+        {
+          "kind": "artifact",
+          "ref": "artifacts/emu/run-20261222-204155/reads.jsonl",
+          "note": "read_entries=1; sole read is the ret-frame pop at stack 0x601feff8 size 8 = 00 10 00 00 f9 7f 00 00 (0x7ff900001000 sentinel), i.e. not sample image memory"
+        },
+        {
+          "kind": "artifact",
+          "ref": "artifacts/emu/run-20261222-204155/result.json",
+          "note": "imports_emulated=true, inferred_imports=[] in the emu:run stage data block"
+        }
+      ],
+      "verification": {
+        "status": "unverified",
+        "checked_by": null,
+        "note": null,
+        "checked_evidence": []
+      },
+      "created_by": "dynamic",
+      "created_at": "2026-12-22T20:42:07+08:00"
+    },
+    {
+      "id": "F-2",
+      "summary": "Entry point 0x140001000 emulates as a clean 4-instruction leaf stub returning 0",
+      "category": "OBSERVED",
+      "confidence": "high",
+      "addresses": [],
+      "evidence": [
+        {
+          "kind": "artifact",
+          "ref": "artifacts/emu/run-20261222-204155/result.json",
+          "note": "result.json: start 0x140001000, stop_reason=exit, steps=4, return_value=0x0, rip=0x7ff900001000, rsp=0x601ff000, rax=0x0"
+        },
+        {
+          "kind": "artifact",
+          "ref": "artifacts/emu/run-20261222-204155/trace.jsonl",
+          "note": "4-entry instruction trace: 48 83 ec 28 / 31 c0 / 48 83 c4 28 / c3 at 0x140001000/004/006/00a"
+        },
+        {
+          "kind": "stage",
+          "ref": "emu:run",
+          "note": "manifest stage emu:run pass"
+        },
+        {
+          "kind": "va",
+          "ref": "0x140001000",
+          "note": "static disassembly cross-check of sub_140001000 confirms identical 4 instructions (supplementary)"
+        }
+      ],
+      "verification": {
+        "status": "unverified",
+        "checked_by": null,
+        "note": null,
+        "checked_evidence": []
+      },
+      "created_by": "dynamic",
+      "created_at": "2026-12-22T20:42:09+08:00"
+    }
+  ],
+  "leads": [],
+  "negative_results": [],
+  "recorded_tool_calls": [
+    "call_00_ET_Obr4OgouAWHhsiZp7HxG4016",
+    "call_00_OVS4obEfYOX3O3r3aApt9986",
+    "call_00_A7mIuCOHWa6ayrrpfA4G9550",
+    "call_01_8unhnohRPCgDkjsZ1Onm9376",
+    "call_01_sg45AriOyssQ36mJFRyG7601",
+    "call_00_5JL7GZ0XtsbwXiydZ3tA4970",
+    "call_01_zk5nzCSz6r7TA2PnVtmE5704",
+    "call_00_twsNqMeSdJX1f9CkerQC7344",
+    "call_00_ET_TX4RkyiqYOGx0yOuomg84654",
+    "call_00_LXAqGBEI6WvfjXZCleNz8970",
+    "call_01_ET_SzqbEeNVdzCbvYgNHnh39746",
+    "call_00_7yy15bW18QwrGFqDuOjK7880",
+    "call_00_ET_rhLGWyciS6JUT5IkXkSZ5952",
+    "call_01_HXVhBwaq6CuK0Pdrn6v79677",
+    "call_01_kJEQxoLYmRWJpFA71ZPa6241",
+    "call_00_MNMnthfCRtifgwMY2cGS5749",
+    "call_00_ET_AcFFDKFczb2PJj3iXVMx1080",
+    "call_01_ea6R30NJozbzQRcZ65wM6198",
+    "call_01_hQSEqRrdAFezP9ORHVji1706",
+    "call_00_IXh1O8wzpgLl4TFzw3wr6525",
+    "call_00_2wDxp1vCZKyKuJuOOcpl4950",
+    "call_01_ET_TsbS7xxVIvBUnCSnQs002933",
+    "call_00_sGzb8US7CcA6DrBiTRAa1350",
+    "call_00_7VckjzlIaUNu6UfuwrP33288",
+    "call_00_eZO4jBirJa9K7VhDVfkj0424",
+    "call_00_tueHlQikCUzRIQuVnJCo3410",
+    "call_00_QS66uDTkEF9mim7neThx7009",
+    "call_00_qqqH3jEe4eS1vtUfx5oj3365",
+    "call_01_jFTEO5Brgd3rQQFCPQ9h5895",
+    "call_01_ET_wECnBAg06wLOb0vZiwBd3644"
+  ]
+}

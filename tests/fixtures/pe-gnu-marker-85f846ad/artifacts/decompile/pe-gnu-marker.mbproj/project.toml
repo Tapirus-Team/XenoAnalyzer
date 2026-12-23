@@ -1,0 +1,7 @@
+# A fast-decomp project: what is known about one binary. See AGENTS.md.
+format = 1
+binary = "pe-gnu-marker.exe"
+size = 5145
+sha256 = "85f846ad0637f89111b288617065e8e9c48a74ba53e5ff2c7f1b884385a0279d"
+quick_hash = "b941b8c45a79c9d4"
+created_by = "fast-decomp 0.1.0"

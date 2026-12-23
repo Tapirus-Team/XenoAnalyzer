@@ -1,0 +1,34 @@
+{
+  "rules": "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\yara\\draft.yara",
+  "rules_sha256": "7669f894013fe2473a063f71a46c22a204ea581fd8468a56fdcdaba7a4a81794",
+  "sample": "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\sample\\pe-gnu-marker.exe",
+  "sample_sha256": "85f846ad0637f89111b288617065e8e9c48a74ba53e5ff2c7f1b884385a0279d",
+  "baseline": [],
+  "ok": true,
+  "detail": "1 rule(s) hit the target",
+  "hits": [
+    {
+      "identifier": "XA_pe_gnu_marker_str_1",
+      "tags": [],
+      "metadata": {
+        "description": "XA_UNIQUE_MARKER_7f3c9a1e",
+        "sample_sha256": "85f846ad0637f89111b288617065e8e9c48a74ba53e5ff2c7f1b884385a0279d",
+        "original_sha256": "85f846ad0637f89111b288617065e8e9c48a74ba53e5ff2c7f1b884385a0279d",
+        "stage": "yara:suggest",
+        "generator": "xenoanalyzer",
+        "kind": "string",
+        "unique_count": "1"
+      },
+      "patterns": [
+        {
+          "identifier": "$s1",
+          "offset": 5120,
+          "length": 25
+        }
+      ]
+    }
+  ],
+  "false_positives": [],
+  "compile_errors": [],
+  "warnings": []
+}

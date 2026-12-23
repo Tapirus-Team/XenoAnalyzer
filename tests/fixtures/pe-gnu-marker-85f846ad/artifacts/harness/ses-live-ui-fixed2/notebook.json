@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "session_id": "ses-live-ui-fixed2",
+  "sample_sha256": "85f846ad0637f89111b288617065e8e9c48a74ba53e5ff2c7f1b884385a0279d",
+  "goal": "investigate",
+  "route": "native-x64",
+  "playbook": "native",
+  "questions": [
+    {
+      "id": "Q1",
+      "question": "What does the sample's entry point actually do, and is there any hidden code/data beyond the 11-byte entry stub?",
+      "scope": "sample/pe-gnu-marker.exe (5145 bytes), all 8 sections + headers + overlay",
+      "success_criteria": "Entry code path recovered and confirmed by emulation trace; any non-zero regions outside entry stub identified or bounded negative recorded",
+      "stop_condition": "All byte ranges of the 5145-byte file accounted for (headers, sections, overlay)",
+      "status": "open",
+      "answer": null
+    },
+    {
+      "id": "Q2",
+      "question": "Is the triage candidate 'iat-obfuscation' real, or is the zero-import condition explained by the minimal CRT-less stub?",
+      "scope": "triage.json imports/candidates + emulation trace + PE data directories",
+      "success_criteria": "Determine whether any import-resolution or PEB-walking code exists (answer: none expected in 11-byte stub)",
+      "stop_condition": "Entry code path fully explained and import-related behavior resolved or refuted",
+      "status": "open",
+      "answer": null
+    }
+  ],
+  "hypotheses": [],
+  "findings": [],
+  "leads": [],
+  "negative_results": [],
+  "recorded_tool_calls": [
+    "call_02_TY5WRruhQiJKWTDFwpYk2385",
+    "call_03_1J6wojqF8kLjJpbGAuMd3681",
+    "call_00_ljtL7IV30fdlBHdxxsQK5954",
+    "call_01_j9kyAKcNKPPMLobtelac0557",
+    "call_00_lpE61QuWnnLKtd0uTMiY9879",
+    "call_03_LkFG7kkLCBHQ3Y9QCp811344",
+    "call_00_t8Jz2msUvL4SsRGk4Mpg9869",
+    "call_02_0DfEEneGELsgOWJlbavE2561",
+    "call_02_rR0wyrIUk94HuhKN3q4V5403",
+    "call_01_ZlEZDCJqX3POfc2K25Gs9498",
+    "call_00_ZH4oPy7fz5VOzcppO4zE0342",
+    "call_01_vHhUoH45XJRZfn9UOzW08518",
+    "call_02_2F85BQNHMjdjPNrLlpEP2548",
+    "call_01_lyXFDQE9QnOEdMehkhcX8107",
+    "call_00_q2RvLnkS1iYCFLRmtQHh9757",
+    "call_01_wZtxhJYEsxAOXDzbwMGL5425",
+    "call_01_HCgK1P5kE8xAZelBVpOf3901",
+    "call_02_oUHtMirAm5MBFwIPcEBs8511",
+    "call_04_vYwAwI0cg0I0Srt9h8XH6195",
+    "call_00_WbX4ZkLy5nKeRXNP2WHA1513",
+    "call_05_66j8hcPx5iBgaEkssIU96395"
+  ]
+}

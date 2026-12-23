@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "session_id": "ses-20261222-173131-f5190d",
+  "sample_sha256": "85f846ad0637f89111b288617065e8e9c48a74ba53e5ff2c7f1b884385a0279d",
+  "goal": "分析样本的机制、证据与局限，遵循 analysis.md 的问题与证据模型",
+  "route": "native-x64",
+  "playbook": "native",
+  "questions": [],
+  "hypotheses": [],
+  "findings": [],
+  "leads": [],
+  "negative_results": [],
+  "recorded_tool_calls": []
+}

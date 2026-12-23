@@ -1,0 +1,52 @@
+{
+  "session_id": "ses-live-dyn",
+  "driver": "agent",
+  "profile": "auto",
+  "stages_run": [
+    "report"
+  ],
+  "stopped_at": "user.cancelled",
+  "note": "user.cancelled",
+  "next": [],
+  "report": "reports/report.md",
+  "transcript": "artifacts/harness/ses-live-dyn/transcript.jsonl",
+  "exit_code": 0,
+  "failed": false,
+  "extra": {
+    "analysis_report": "reports/analysis.md",
+    "final_response": "Baseline evidence gathered. Now I'll record the structured question and delegate the dynamic deep dive in parallel.",
+    "findings": 0,
+    "generated_at": "2026-12-22T20:20:51+08:00",
+    "playbook": "native",
+    "role_stats": [
+      {
+        "input_tokens": 180795,
+        "max_steps": 14,
+        "max_tool_calls": 24,
+        "model": "deepseek-flash",
+        "output_tokens": 10759,
+        "role": "dynamic",
+        "steps": 10,
+        "stop_reason": "user.cancelled",
+        "tool_calls": 22
+      },
+      {
+        "input_tokens": 220296,
+        "max_steps": 20,
+        "max_tool_calls": 36,
+        "model": "deepseek-flash",
+        "output_tokens": 13245,
+        "role": "orchestrator",
+        "steps": 15,
+        "stop_reason": "user.cancelled",
+        "tool_calls": 34
+      }
+    ],
+    "route": "native-x64",
+    "stop_reason": "user.cancelled",
+    "unverified_findings": 0,
+    "notebook": "artifacts/harness/ses-live-dyn/notebook.json"
+  },
+  "analysis": "reports/analysis.md",
+  "notebook": "artifacts/harness/ses-live-dyn/notebook.json"
+}

@@ -1,0 +1,60 @@
+{
+  "session_id": "ses-20261222-200516-db36aa",
+  "driver": "agent",
+  "profile": "auto",
+  "stages_run": [
+    "yara:suggest",
+    "report"
+  ],
+  "stopped_at": null,
+  "note": null,
+  "next": [
+    {
+      "stage": "yara:compile",
+      "tool": "yara-x",
+      "reason": "compile the draft rules",
+      "required": true
+    }
+  ],
+  "report": "reports/report.md",
+  "transcript": "artifacts/harness/ses-20261222-200516-db36aa/transcript.jsonl",
+  "exit_code": 0,
+  "failed": false,
+  "extra": {
+    "analysis_report": "reports/analysis.md",
+    "final_response": "Emulation confirms entry returns 0 in 4 steps with no memory writes. Let me run the route-required stage and get an independent cross-check.",
+    "findings": 0,
+    "generated_at": "2026-12-22T20:06:28+08:00",
+    "playbook": "native",
+    "role_stats": [
+      {
+        "input_tokens": 25578,
+        "max_steps": 18,
+        "max_tool_calls": 30,
+        "model": "deepseek-flash",
+        "output_tokens": 6843,
+        "role": "static",
+        "steps": 4,
+        "stop_reason": "completed",
+        "tool_calls": 7
+      },
+      {
+        "input_tokens": 153645,
+        "max_steps": 20,
+        "max_tool_calls": 36,
+        "model": "deepseek-flash",
+        "output_tokens": 16555,
+        "role": "orchestrator",
+        "steps": 17,
+        "stop_reason": "completed",
+        "tool_calls": 30
+      }
+    ],
+    "route": "native-x64",
+    "stop_reason": "completed",
+    "unverified_findings": 0,
+    "notebook": "artifacts/harness/ses-20261222-200516-db36aa/notebook.json"
+  },
+  "analysis": "reports/analysis.md",
+  "notebook": "artifacts/harness/ses-20261222-200516-db36aa/notebook.json"
+}

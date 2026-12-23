@@ -1,0 +1,40 @@
+{
+  "session_id": "ses-20261222-173131-f5190d",
+  "driver": "agent",
+  "profile": "auto",
+  "stages_run": [
+    "triage",
+    "decompile:open",
+    "strings",
+    "capabilities"
+  ],
+  "stopped_at": "llm.config",
+  "note": "llm.missing_config: missing api_key for provider openai",
+  "next": [
+    {
+      "stage": "yara:suggest",
+      "tool": "yara-x",
+      "reason": "generate candidate features",
+      "required": true
+    }
+  ],
+  "report": "reports/report.md",
+  "transcript": "artifacts/harness/ses-20261222-173131-f5190d/transcript.jsonl",
+  "exit_code": 1,
+  "failed": true,
+  "extra": {
+    "error": {
+      "code": "llm.missing_config",
+      "gate": "llm.config",
+      "message": "missing api_key for provider openai",
+      "ok": false
+    },
+    "findings": 0,
+    "playbook": "native",
+    "role_stats": [],
+    "route": "native-x64",
+    "stop_reason": "llm.missing_config",
+    "notebook": "artifacts/harness/ses-20261222-173131-f5190d/notebook.json"
+  },
+  "notebook": "artifacts/harness/ses-20261222-173131-f5190d/notebook.json"
+}

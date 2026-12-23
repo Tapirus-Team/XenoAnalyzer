@@ -1,0 +1,7 @@
+{
+  "rules": "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\yara\\draft.yara",
+  "sha256": "7669f894013fe2473a063f71a46c22a204ea581fd8468a56fdcdaba7a4a81794",
+  "ok": true,
+  "errors": [],
+  "warnings": []
+}

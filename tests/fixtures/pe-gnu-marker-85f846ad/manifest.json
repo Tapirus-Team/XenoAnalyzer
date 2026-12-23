@@ -1,0 +1,962 @@
+{
+  "schema": 2,
+  "sample": {
+    "original_path": "D:\\OpenSources\\XenoAnalyzer\\tests\\fixtures\\pe-gnu-marker.exe",
+    "original_name": "pe-gnu-marker.exe",
+    "workspace_path": "sample/pe-gnu-marker.exe",
+    "sha256": "85f846ad0637f89111b288617065e8e9c48a74ba53e5ff2c7f1b884385a0279d",
+    "size": 5145,
+    "format": "PE",
+    "arch": "x86-64",
+    "created_at": "2026-12-22T17:31:31+08:00"
+  },
+  "active_sample": "sample/pe-gnu-marker.exe",
+  "plugins": [
+    {
+      "name": "core",
+      "version": "1.0"
+    },
+    {
+      "name": "unpack",
+      "version": "1.0"
+    },
+    {
+      "name": "devirt",
+      "version": "1.0"
+    },
+    {
+      "name": "decompile",
+      "version": "1.0"
+    },
+    {
+      "name": "mashbox",
+      "version": "1.0"
+    },
+    {
+      "name": "emulate",
+      "version": "1.0"
+    },
+    {
+      "name": "apk",
+      "version": "1.0"
+    },
+    {
+      "name": "apkaudit",
+      "version": "1.0"
+    },
+    {
+      "name": "capa",
+      "version": "1.0"
+    },
+    {
+      "name": "yara",
+      "version": "1.0"
+    }
+  ],
+  "harness": {
+    "mode": "internal",
+    "driver": "agent",
+    "last_session": "ses-20261222-205447-5c0cd2"
+  },
+  "stages": [
+    {
+      "id": "triage",
+      "status": "ok",
+      "tool": "xenoanalyzer.triage",
+      "tool_version": "0.1.0",
+      "started_at": "2026-12-22T17:31:31+08:00",
+      "duration_ms": 147,
+      "argv": [
+        "triage",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\sample\\pe-gnu-marker.exe"
+      ],
+      "exit_code": 0,
+      "summary": "PE x86-64, 8 sections, 0 imports; candidates: iat-obfuscation(medium); route: native-x64",
+      "artifacts": [
+        {
+          "path": "artifacts/triage.json",
+          "sha256": "4544e4f57b2baaa4389b76542e18dfd21e98178a1852391af79347e5093bece8",
+          "size": 2613
+        }
+      ],
+      "verification": {
+        "gate": "triage.parse",
+        "result": "pass",
+        "detail": "entry in executable section: True"
+      },
+      "error": null,
+      "data": {
+        "recommended_route": "native-x64",
+        "route_note": null,
+        "candidates": [
+          {
+            "name": "iat-obfuscation",
+            "confidence": "medium",
+            "evidence": [
+              "no imports"
+            ]
+          }
+        ],
+        "format": "PE",
+        "arch": "x86-64"
+      }
+    },
+    {
+      "id": "decompile:open",
+      "status": "ok",
+      "tool": "mashbox-decomp",
+      "tool_version": "0.1.0",
+      "started_at": "2026-12-22T17:31:31+08:00",
+      "duration_ms": 71,
+      "argv": [
+        "D:\\OpenSources\\XenoAnalyzer\\bin\\mashbox-decomp.exe",
+        "serve",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\sample\\pe-gnu-marker.exe",
+        "--project",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\decompile\\pe-gnu-marker.mbproj"
+      ],
+      "exit_code": 0,
+      "summary": "mashbox-decomp session open: 1 functions, 1 decompiled, format Pe, token 0",
+      "artifacts": [
+        {
+          "path": "artifacts/decompile/session.json",
+          "sha256": "188c4bc0229fa58745920a74a4bb2abd7ce4f3187b63742cf502c1daadbb161d",
+          "size": 1251
+        },
+        {
+          "path": "artifacts/decompile/inventory.json",
+          "sha256": "e9b5845a067d6a6bf8a0d0b5afa814d3793144047f82277a727c51a8f55b1ba0",
+          "size": 1220
+        }
+      ],
+      "verification": {
+        "gate": "decompile.session",
+        "result": "pass",
+        "detail": "info.functions > 0"
+      },
+      "error": null,
+      "data": {
+        "backend": "mashbox-decomp",
+        "functions": 1,
+        "decompiled": 1,
+        "project": "artifacts/decompile/pe-gnu-marker.mbproj",
+        "token": 0
+      },
+      "backend": "mashbox-decomp"
+    },
+    {
+      "id": "strings",
+      "status": "ok",
+      "tool": "xenoanalyzer.strings",
+      "tool_version": "0.1.0",
+      "started_at": "2026-12-22T17:31:31+08:00",
+      "duration_ms": 1,
+      "argv": [
+        "strings",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\sample\\pe-gnu-marker.exe",
+        "--min-len",
+        "6",
+        "--limit",
+        "100000"
+      ],
+      "exit_code": 0,
+      "summary": "7 strings (ascii 7, utf16 0)",
+      "artifacts": [
+        {
+          "path": "artifacts/strings.json",
+          "sha256": "8f1a9b20be6c9394767e3b6fea740c10bd6152bff859c570a3fbdd65e443e3b6",
+          "size": 1120
+        }
+      ],
+      "verification": {
+        "gate": "strings.extract",
+        "result": "pass",
+        "detail": ""
+      },
+      "error": null
+    },
+    {
+      "id": "capabilities",
+      "status": "ok",
+      "tool": "capa",
+      "tool_version": "0.1.0",
+      "started_at": "2026-12-22T17:31:32+08:00",
+      "duration_ms": 634,
+      "argv": [
+        "D:\\OpenSources\\XenoAnalyzer\\bin\\capa_cli.exe",
+        "--rules-path",
+        "D:\\OpenSources\\XenoAnalyzer\\3rdparty\\capa-rs\\rules",
+        "--output",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\capabilities\\capa.json",
+        "--signatures",
+        "D:\\OpenSources\\XenoAnalyzer\\3rdparty\\capa-rs\\flirt-sigs",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\sample\\pe-gnu-marker.exe"
+      ],
+      "exit_code": 0,
+      "summary": "33 feature(s), 0 ATT&CK, 0 MBC, 9 security check(s)",
+      "artifacts": [
+        {
+          "path": "artifacts/capabilities/capa.json",
+          "sha256": "5e367cc218431123e80204ec016156679a9cdd51f717c74d18d1eb22943a56cd",
+          "size": 647
+        }
+      ],
+      "verification": {
+        "gate": "capa.analyze",
+        "result": "pass",
+        "detail": "33 feature(s), 0 ATT&CK, 0 MBC, 9 security check(s)"
+      },
+      "error": null,
+      "data": {
+        "capabilities": 33,
+        "attacks": 0,
+        "mbc": 0,
+        "security_checks": 9,
+        "pdb": null,
+        "flirt_enabled": false
+      }
+    },
+    {
+      "id": "emu:run",
+      "status": "ok",
+      "tool": "xa-emu",
+      "tool_version": "0.1.0",
+      "started_at": "2026-12-22T20:05:44+08:00",
+      "duration_ms": 310,
+      "argv": [
+        "D:\\OpenSources\\XenoAnalyzer\\bin\\xa-emu.exe",
+        "run",
+        "--json",
+        "--image",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\sample\\pe-gnu-marker.exe",
+        "--trace",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\emu\\run-20261222-200544\\trace.jsonl"
+      ],
+      "exit_code": 0,
+      "summary": "xa-emu pe emulation stopped: exit after 4 steps, ret=0x0; imports are emulated stubs",
+      "artifacts": [
+        {
+          "path": "artifacts/emu/run-20261222-200544/result.json",
+          "sha256": "e498fd9a4af7d80bc6cb057b282ff2641d18cd4b9175dc60b3f09a19de4322a7",
+          "size": 1605
+        },
+        {
+          "path": "artifacts/emu/run-20261222-200544/trace.jsonl",
+          "sha256": "fb4fd209d0e98eebb29982470cdab4d6f3a2e78c877e29b974fad316ac4bb01d",
+          "size": 225
+        }
+      ],
+      "verification": {
+        "gate": "emu.run",
+        "result": "pass",
+        "detail": "stopped at the sentinel / --until address"
+      },
+      "error": null,
+      "data": {
+        "run_id": "run-20261222-200544",
+        "stop_reason": "exit",
+        "steps": 4,
+        "return_value": "0x0",
+        "non_deterministic": false,
+        "engine": "xa-emu",
+        "bits": null,
+        "fallback_from": null,
+        "inferred_imports": []
+      }
+    },
+    {
+      "id": "yara:suggest",
+      "status": "ok",
+      "tool": "yara-x",
+      "tool_version": "0.1.0",
+      "started_at": "2026-12-22T20:05:49+08:00",
+      "duration_ms": 145,
+      "argv": [
+        "suggest",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\sample\\pe-gnu-marker.exe",
+        "--max-rules",
+        "20",
+        "--kinds",
+        "all"
+      ],
+      "exit_code": 0,
+      "summary": "1 rule(s); 6 rejected",
+      "artifacts": [
+        {
+          "path": "artifacts/yara/features.json",
+          "sha256": "7712131db92c7b2f8ba67ceb72db15efc5036351cc103de1d83ee8a6d1727099",
+          "size": 1568
+        },
+        {
+          "path": "artifacts/yara/draft.yara",
+          "sha256": "7669f894013fe2473a063f71a46c22a204ea581fd8468a56fdcdaba7a4a81794",
+          "size": 740
+        }
+      ],
+      "verification": {
+        "gate": "yara.features",
+        "result": "pass",
+        "detail": "1 rule(s); 6 rejected"
+      },
+      "error": null,
+      "data": {
+        "rules": 1,
+        "rejected": 6,
+        "guard": "uint16(0) == 0x5A4D",
+        "kinds": "all"
+      }
+    },
+    {
+      "id": "report",
+      "status": "ok",
+      "tool": "xenoanalyzer.report",
+      "tool_version": "0.1.0",
+      "started_at": "2026-12-22T20:06:28+08:00",
+      "duration_ms": 5,
+      "argv": [
+        "report",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad"
+      ],
+      "exit_code": 0,
+      "summary": "report written (9456 bytes)",
+      "artifacts": [
+        {
+          "path": "reports/report.md",
+          "sha256": "77582e44b25a7754ffce5dd180c2e60e1a0fc0f3904468ef1b3b5172a0160c9c",
+          "size": 9632
+        }
+      ],
+      "verification": {
+        "gate": "report.evidence",
+        "result": "pass",
+        "detail": "every referenced artifact matches its recorded hash"
+      },
+      "error": null
+    },
+    {
+      "id": "yara:compile",
+      "status": "ok",
+      "tool": "yara-x",
+      "tool_version": "0.1.0",
+      "started_at": "2026-12-22T20:15:14+08:00",
+      "duration_ms": 4,
+      "argv": [
+        "compile",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\yara\\draft.yara"
+      ],
+      "exit_code": 0,
+      "summary": "compiled draft.yara",
+      "artifacts": [
+        {
+          "path": "artifacts/yara/compile.json",
+          "sha256": "09ec32052aa04dedc26ead37a30235b02241b0efeb671a32aa4a9bfd50037eff",
+          "size": 247
+        }
+      ],
+      "verification": {
+        "gate": "yara.compile",
+        "result": "pass",
+        "detail": ""
+      },
+      "error": null
+    },
+    {
+      "id": "yara:validate",
+      "status": "ok",
+      "tool": "yara-x",
+      "tool_version": "0.1.0",
+      "started_at": "2026-12-22T20:15:30+08:00",
+      "duration_ms": 5,
+      "argv": [
+        "validate",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\yara\\draft.yara",
+        "--sample",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\sample\\pe-gnu-marker.exe"
+      ],
+      "exit_code": 0,
+      "summary": "validate draft.yara: pass (1 rule(s) hit the target)",
+      "artifacts": [
+        {
+          "path": "artifacts/yara/validation.json",
+          "sha256": "8467be8a98ea0d40174a4a54fecf74c01ed0b52f4e5064f369d247a7f6a4d2ab",
+          "size": 1180
+        }
+      ],
+      "verification": {
+        "gate": "yara.validate",
+        "result": "pass",
+        "detail": "1 rule(s) hit the target"
+      },
+      "error": null
+    },
+    {
+      "id": "report",
+      "status": "ok",
+      "tool": "xenoanalyzer.report",
+      "tool_version": "0.1.0",
+      "started_at": "2026-12-22T20:17:06+08:00",
+      "duration_ms": 10,
+      "argv": [
+        "report",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad"
+      ],
+      "exit_code": 0,
+      "summary": "report written (9758 bytes)",
+      "artifacts": [
+        {
+          "path": "reports/report.md",
+          "sha256": "ff0028cca348494e1cd4db0d13efd23f706dbabb37925fffa5546a989ac731d8",
+          "size": 9938
+        }
+      ],
+      "verification": {
+        "gate": "report.evidence",
+        "result": "pass",
+        "detail": "every referenced artifact matches its recorded hash"
+      },
+      "error": null
+    },
+    {
+      "id": "emu:run",
+      "status": "ok",
+      "tool": "xa-emu",
+      "tool_version": "0.1.0",
+      "started_at": "2026-12-22T20:19:51+08:00",
+      "duration_ms": 202,
+      "argv": [
+        "D:\\OpenSources\\XenoAnalyzer\\bin\\xa-emu.exe",
+        "run",
+        "--json",
+        "--image",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\sample\\pe-gnu-marker.exe",
+        "--max-steps",
+        "50000",
+        "--trace",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\emu\\run-20261222-201951\\trace.jsonl",
+        "--watch-regs",
+        "rax,rsp,rip",
+        "--reads",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\emu\\run-20261222-201951\\reads.jsonl",
+        "--writes",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\emu\\run-20261222-201951\\writes.jsonl"
+      ],
+      "exit_code": 0,
+      "summary": "xa-emu pe emulation stopped: exit after 4 steps, ret=0x0; imports are emulated stubs",
+      "artifacts": [
+        {
+          "path": "artifacts/emu/run-20261222-201951/result.json",
+          "sha256": "64ef54991baa6fe407d8c46898fd92fb3937b65b98e5474bb238d4a77301332b",
+          "size": 2075
+        },
+        {
+          "path": "artifacts/emu/run-20261222-201951/trace.jsonl",
+          "sha256": "cf23ad70f5a81f071360aea2402b8dc37734978c1e71c836df4a36b14ddc9f03",
+          "size": 465
+        },
+        {
+          "path": "artifacts/emu/run-20261222-201951/reads.jsonl",
+          "sha256": "0971b6bad985a543eefdca2a33b23dbd37311689b4871964b9b534ff14811f20",
+          "size": 84
+        },
+        {
+          "path": "artifacts/emu/run-20261222-201951/writes.jsonl",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size": 0
+        }
+      ],
+      "verification": {
+        "gate": "emu.run",
+        "result": "pass",
+        "detail": "stopped at the sentinel / --until address"
+      },
+      "error": null,
+      "data": {
+        "run_id": "run-20261222-201951",
+        "stop_reason": "exit",
+        "steps": 4,
+        "return_value": "0x0",
+        "non_deterministic": false,
+        "engine": "xa-emu",
+        "bits": null,
+        "fallback_from": null,
+        "inferred_imports": []
+      }
+    },
+    {
+      "id": "emu:run",
+      "status": "ok",
+      "tool": "unicorn",
+      "tool_version": "2.1.4",
+      "started_at": "2026-12-22T20:19:55+08:00",
+      "duration_ms": 139,
+      "argv": [
+        "unicorn",
+        "run",
+        "--mode",
+        "pe",
+        "--image",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\sample\\pe-gnu-marker.exe",
+        "--bits",
+        "64",
+        "--max-steps",
+        "50000"
+      ],
+      "exit_code": 0,
+      "summary": "unicorn pe emulation stopped: exit after 4 steps, ret=0x0; imports are emulated stubs",
+      "artifacts": [
+        {
+          "path": "artifacts/emu/run-20261222-201955/result.json",
+          "sha256": "64705facc6692fa474f40a636c3c11d95f994406445e081672e9797b3cdcb64e",
+          "size": 1656
+        },
+        {
+          "path": "artifacts/emu/run-20261222-201955/trace.jsonl",
+          "sha256": "6e0d636833988af437b206012b3bcf8ea7d88a8b558bd8c1d1213a36e1394e01",
+          "size": 518
+        },
+        {
+          "path": "artifacts/emu/run-20261222-201955/reads.jsonl",
+          "sha256": "d5b2b3598c066ac3c54523028ea12b76eeb4ac5e42a61fa1a428485a98b8608c",
+          "size": 87
+        },
+        {
+          "path": "artifacts/emu/run-20261222-201955/writes.jsonl",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size": 0
+        }
+      ],
+      "verification": {
+        "gate": "emu.run",
+        "result": "pass",
+        "detail": "stopped at the sentinel / --until address"
+      },
+      "error": null,
+      "data": {
+        "run_id": "run-20261222-201955",
+        "stop_reason": "exit",
+        "steps": 4,
+        "return_value": "0x0",
+        "non_deterministic": false,
+        "engine": "unicorn",
+        "bits": 64,
+        "fallback_from": null,
+        "inferred_imports": []
+      }
+    },
+    {
+      "id": "emu:run",
+      "status": "failed",
+      "tool": "xa-emu",
+      "tool_version": "0.1.0",
+      "started_at": "2026-12-22T20:20:01+08:00",
+      "duration_ms": 60,
+      "argv": [
+        "D:\\OpenSources\\XenoAnalyzer\\bin\\xa-emu.exe",
+        "run",
+        "--json",
+        "--image",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\sample\\pe-gnu-marker.exe",
+        "--start",
+        "0x14000100b",
+        "--max-steps",
+        "32",
+        "--trace",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\emu\\run-20261222-202001\\trace.jsonl",
+        "--watch-regs",
+        "rax,rsp,rip",
+        "--reads",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\emu\\run-20261222-202001\\reads.jsonl",
+        "--writes",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\emu\\run-20261222-202001\\writes.jsonl"
+      ],
+      "exit_code": 1,
+      "summary": "xa-emu pe emulation stopped: error after 1 steps, ret=0x0; imports are emulated stubs",
+      "artifacts": [
+        {
+          "path": "artifacts/emu/run-20261222-202001/result.json",
+          "sha256": "81f3ca1dbbe1f32aff0e44143e028039cfaf02d318271c16d8478e59e5bcb705",
+          "size": 2239
+        },
+        {
+          "path": "artifacts/emu/run-20261222-202001/trace.jsonl",
+          "sha256": "379f50755cd88cb36781eb0d73a9106150287a14a26dc60544d1a3a9481ad925",
+          "size": 114
+        },
+        {
+          "path": "artifacts/emu/run-20261222-202001/reads.jsonl",
+          "sha256": "fcac513e5f7314ad5e4a815810fa1263b217ef5e754918204dbae0cf5b718fc0",
+          "size": 54
+        },
+        {
+          "path": "artifacts/emu/run-20261222-202001/writes.jsonl",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size": 0
+        }
+      ],
+      "verification": {
+        "gate": "emu.run",
+        "result": "fail",
+        "detail": "error at ?: read from unmapped memory at 0x0"
+      },
+      "error": {
+        "code": "emu.error",
+        "message": "read from unmapped memory at 0x0",
+        "address": null,
+        "opcode": null
+      },
+      "data": {
+        "run_id": "run-20261222-202001",
+        "stop_reason": "error",
+        "steps": 1,
+        "return_value": "0x0",
+        "non_deterministic": false,
+        "engine": "xa-emu",
+        "bits": null,
+        "fallback_from": null,
+        "inferred_imports": []
+      }
+    },
+    {
+      "id": "emu:run",
+      "status": "ok",
+      "tool": "emu",
+      "tool_version": "0.1.0",
+      "started_at": "2026-12-22T20:20:17+08:00",
+      "duration_ms": 120,
+      "argv": [
+        "emu",
+        "diff"
+      ],
+      "exit_code": 0,
+      "summary": "diff run-20261222-202016 vs run-20261222-202017: identical",
+      "artifacts": [
+        {
+          "path": "artifacts/emu/run-20261222-202016/result.json",
+          "sha256": "d8d2460b4d966a5a8401892e893d5f6ad14190d598ebc5876f8880abaa084bfc",
+          "size": 1639
+        },
+        {
+          "path": "artifacts/emu/run-20261222-202016/trace.jsonl",
+          "sha256": "fb4fd209d0e98eebb29982470cdab4d6f3a2e78c877e29b974fad316ac4bb01d",
+          "size": 225
+        },
+        {
+          "path": "artifacts/emu/run-20261222-202017/result.json",
+          "sha256": "d7529c66503996a974a6bb9eaa54a376b730096f107a025c443c4a49d6944f8f",
+          "size": 1639
+        },
+        {
+          "path": "artifacts/emu/run-20261222-202017/trace.jsonl",
+          "sha256": "fb4fd209d0e98eebb29982470cdab4d6f3a2e78c877e29b974fad316ac4bb01d",
+          "size": 225
+        }
+      ],
+      "verification": {
+        "gate": "emu.diff",
+        "result": "pass",
+        "detail": ""
+      },
+      "error": null,
+      "data": {
+        "compare_stack": false,
+        "a": "run-20261222-202016",
+        "b": "run-20261222-202017",
+        "a_engine": "xa-emu",
+        "b_engine": "xa-emu"
+      }
+    },
+    {
+      "id": "report",
+      "status": "ok",
+      "tool": "xenoanalyzer.report",
+      "tool_version": "0.1.0",
+      "started_at": "2026-12-22T20:20:51+08:00",
+      "duration_ms": 14,
+      "argv": [
+        "report",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad"
+      ],
+      "exit_code": 0,
+      "summary": "report written (11638 bytes)",
+      "artifacts": [
+        {
+          "path": "reports/report.md",
+          "sha256": "9f52cc992fcb7483a7c766d798b64010f264225b01fd8bc74695111b22cad607",
+          "size": 11833
+        }
+      ],
+      "verification": {
+        "gate": "report.evidence",
+        "result": "pass",
+        "detail": "every referenced artifact matches its recorded hash"
+      },
+      "error": null
+    },
+    {
+      "id": "emu:run",
+      "status": "ok",
+      "tool": "xa-emu",
+      "tool_version": "0.1.0",
+      "started_at": "2026-12-22T20:41:51+08:00",
+      "duration_ms": 190,
+      "argv": [
+        "D:\\OpenSources\\XenoAnalyzer\\bin\\xa-emu.exe",
+        "run",
+        "--json",
+        "--image",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\sample\\pe-gnu-marker.exe",
+        "--start",
+        "0x140001000",
+        "--max-steps",
+        "50000",
+        "--trace",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\emu\\run-20261222-204151\\trace.jsonl",
+        "--watch-regs",
+        "rax,rsp,rip,rcx,rdx,r8,r9"
+      ],
+      "exit_code": 0,
+      "summary": "xa-emu pe emulation stopped: exit after 4 steps, ret=0x0; imports are emulated stubs",
+      "artifacts": [
+        {
+          "path": "artifacts/emu/run-20261222-204151/result.json",
+          "sha256": "2b898f031362c189401eee9d05ddf9192153725ce4700fb5c56b98b5457d432b",
+          "size": 1730
+        },
+        {
+          "path": "artifacts/emu/run-20261222-204151/trace.jsonl",
+          "sha256": "553aac159f51c885e329ffa2169fd8914dd6c7f3fc636068c77efc671f3e2c06",
+          "size": 649
+        }
+      ],
+      "verification": {
+        "gate": "emu.run",
+        "result": "pass",
+        "detail": "stopped at the sentinel / --until address"
+      },
+      "error": null,
+      "data": {
+        "run_id": "run-20261222-204151",
+        "stop_reason": "exit",
+        "steps": 4,
+        "return_value": "0x0",
+        "non_deterministic": false,
+        "engine": "xa-emu",
+        "bits": null,
+        "fallback_from": null,
+        "inferred_imports": []
+      }
+    },
+    {
+      "id": "emu:run",
+      "status": "ok",
+      "tool": "xa-emu",
+      "tool_version": "0.1.0",
+      "started_at": "2026-12-22T20:41:55+08:00",
+      "duration_ms": 57,
+      "argv": [
+        "D:\\OpenSources\\XenoAnalyzer\\bin\\xa-emu.exe",
+        "run",
+        "--json",
+        "--image",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\sample\\pe-gnu-marker.exe",
+        "--start",
+        "0x140001000",
+        "--max-steps",
+        "50000",
+        "--trace",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\emu\\run-20261222-204155\\trace.jsonl",
+        "--watch-regs",
+        "rax,rsp,rip",
+        "--reads",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\emu\\run-20261222-204155\\reads.jsonl",
+        "--writes",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\emu\\run-20261222-204155\\writes.jsonl"
+      ],
+      "exit_code": 0,
+      "summary": "xa-emu pe emulation stopped: exit after 4 steps, ret=0x0; imports are emulated stubs",
+      "artifacts": [
+        {
+          "path": "artifacts/emu/run-20261222-204155/result.json",
+          "sha256": "8d66679bef031e20d90731d33e5aa69489ddf9480edae071f15e4c58fdde9603",
+          "size": 2111
+        },
+        {
+          "path": "artifacts/emu/run-20261222-204155/trace.jsonl",
+          "sha256": "cf23ad70f5a81f071360aea2402b8dc37734978c1e71c836df4a36b14ddc9f03",
+          "size": 465
+        },
+        {
+          "path": "artifacts/emu/run-20261222-204155/reads.jsonl",
+          "sha256": "0971b6bad985a543eefdca2a33b23dbd37311689b4871964b9b534ff14811f20",
+          "size": 84
+        },
+        {
+          "path": "artifacts/emu/run-20261222-204155/writes.jsonl",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size": 0
+        }
+      ],
+      "verification": {
+        "gate": "emu.run",
+        "result": "pass",
+        "detail": "stopped at the sentinel / --until address"
+      },
+      "error": null,
+      "data": {
+        "run_id": "run-20261222-204155",
+        "stop_reason": "exit",
+        "steps": 4,
+        "return_value": "0x0",
+        "non_deterministic": false,
+        "engine": "xa-emu",
+        "bits": null,
+        "fallback_from": null,
+        "inferred_imports": []
+      }
+    },
+    {
+      "id": "emu:run",
+      "status": "ok",
+      "tool": "emu",
+      "tool_version": "0.1.0",
+      "started_at": "2026-12-22T20:41:56+08:00",
+      "duration_ms": 112,
+      "argv": [
+        "emu",
+        "diff"
+      ],
+      "exit_code": 0,
+      "summary": "diff run-20261222-204156 vs run-20261222-204156-2: identical",
+      "artifacts": [
+        {
+          "path": "artifacts/emu/run-20261222-204156/result.json",
+          "sha256": "5167d40727bf84bec9c88287e655fd8c885764635a214dbc1d67f333325b4dbb",
+          "size": 1605
+        },
+        {
+          "path": "artifacts/emu/run-20261222-204156/trace.jsonl",
+          "sha256": "fb4fd209d0e98eebb29982470cdab4d6f3a2e78c877e29b974fad316ac4bb01d",
+          "size": 225
+        },
+        {
+          "path": "artifacts/emu/run-20261222-204156-2/result.json",
+          "sha256": "7f2c0415fdab6d49cd5e090ebdbd208d4d7e5824e27775b044c8f842187fb5d1",
+          "size": 1609
+        },
+        {
+          "path": "artifacts/emu/run-20261222-204156-2/trace.jsonl",
+          "sha256": "fb4fd209d0e98eebb29982470cdab4d6f3a2e78c877e29b974fad316ac4bb01d",
+          "size": 225
+        }
+      ],
+      "verification": {
+        "gate": "emu.diff",
+        "result": "pass",
+        "detail": ""
+      },
+      "error": null,
+      "data": {
+        "compare_stack": false,
+        "a": "run-20261222-204156",
+        "b": "run-20261222-204156-2",
+        "a_engine": "xa-emu",
+        "b_engine": "xa-emu"
+      }
+    },
+    {
+      "id": "emu:run",
+      "status": "ok",
+      "tool": "xa-emu",
+      "tool_version": "0.1.0",
+      "started_at": "2026-12-22T20:55:15+08:00",
+      "duration_ms": 303,
+      "argv": [
+        "D:\\OpenSources\\XenoAnalyzer\\bin\\xa-emu.exe",
+        "run",
+        "--json",
+        "--image",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\sample\\pe-gnu-marker.exe",
+        "--max-steps",
+        "64",
+        "--trace",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\emu\\run-20261222-205515\\trace.jsonl",
+        "--watch-regs",
+        "rax,rsp,rip",
+        "--reads",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\emu\\run-20261222-205515\\reads.jsonl",
+        "--writes",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\emu\\run-20261222-205515\\writes.jsonl"
+      ],
+      "exit_code": 0,
+      "summary": "xa-emu pe emulation stopped: exit after 4 steps, ret=0x0; imports are emulated stubs",
+      "artifacts": [
+        {
+          "path": "artifacts/emu/run-20261222-205515/result.json",
+          "sha256": "cb4910a930c35fa264bc757e4ef3d8b464dc1e4533482c9840bfe720a2b399d9",
+          "size": 2072
+        },
+        {
+          "path": "artifacts/emu/run-20261222-205515/trace.jsonl",
+          "sha256": "cf23ad70f5a81f071360aea2402b8dc37734978c1e71c836df4a36b14ddc9f03",
+          "size": 465
+        },
+        {
+          "path": "artifacts/emu/run-20261222-205515/reads.jsonl",
+          "sha256": "0971b6bad985a543eefdca2a33b23dbd37311689b4871964b9b534ff14811f20",
+          "size": 84
+        },
+        {
+          "path": "artifacts/emu/run-20261222-205515/writes.jsonl",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size": 0
+        }
+      ],
+      "verification": {
+        "gate": "emu.run",
+        "result": "pass",
+        "detail": "stopped at the sentinel / --until address"
+      },
+      "error": null,
+      "data": {
+        "run_id": "run-20261222-205515",
+        "stop_reason": "exit",
+        "steps": 4,
+        "return_value": "0x0",
+        "non_deterministic": false,
+        "engine": "xa-emu",
+        "bits": null,
+        "fallback_from": null,
+        "inferred_imports": []
+      }
+    },
+    {
+      "id": "report",
+      "status": "ok",
+      "tool": "xenoanalyzer.report",
+      "tool_version": "0.1.0",
+      "started_at": "2026-12-22T20:55:48+08:00",
+      "duration_ms": 22,
+      "argv": [
+        "report",
+        "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad"
+      ],
+      "exit_code": 0,
+      "summary": "report written (13392 bytes)",
+      "artifacts": [
+        {
+          "path": "reports/report.md",
+          "sha256": "420da26c114111e5a98e8c29ca971987bb8c369404871392c81f99b935e4703b",
+          "size": 13602
+        }
+      ],
+      "verification": {
+        "gate": "report.evidence",
+        "result": "pass",
+        "detail": "every referenced artifact matches its recorded hash"
+      },
+      "error": null
+    }
+  ],
+  "next": [],
+  "next_note": "all required stages complete"
+}

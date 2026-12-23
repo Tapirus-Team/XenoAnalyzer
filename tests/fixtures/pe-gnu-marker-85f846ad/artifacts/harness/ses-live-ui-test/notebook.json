@@ -1,0 +1,226 @@
+{
+  "schema": 1,
+  "session_id": "ses-live-ui-test",
+  "sample_sha256": "85f846ad0637f89111b288617065e8e9c48a74ba53e5ff2c7f1b884385a0279d",
+  "goal": "investigate entry point",
+  "route": "native-x64",
+  "playbook": "native",
+  "questions": [
+    {
+      "id": "Q1",
+      "question": "What does the PE entry point (0x140001000, OEP) actually do, and does it reach any further code?",
+      "scope": "Entry point VA 0x140001000 (RVA 0x1000) in .text of sample/pe-gnu-marker.exe, sha256 85f846ad0637f89111b288617065e8e9c48a74ba53e5ff2c7f1b884385a0279d",
+      "success_criteria": "Instruction-level semantics of the entry block recovered from disassembly, and confirmation (or refutation) by dynamic execution trace",
+      "stop_condition": "Entry block fully disassembled, decompiled, and emulated, with no unresolved targets/calls remaining",
+      "status": "open",
+      "answer": null
+    },
+    {
+      "id": "Q2",
+      "question": "Are there alternate entry vectors (TLS callbacks, exports/DllMain, exception handlers, resources, other functions) that execute code besides the PE AddressOfEntryPoint?",
+      "scope": "Whole image of sample/pe-gnu-marker.exe: PE data directories, .pdata/.xdata, .idata, .reloc, .bss, overlay",
+      "success_criteria": "Enumerated entry vectors from triage + decompile function inventory + raw section/memory inspection",
+      "stop_condition": "All candidate entry vectors either confirmed absent or analyzed",
+      "status": "open",
+      "answer": null
+    },
+    {
+      "id": "Q3",
+      "question": "Is the triage candidate 'iat-obfuscation (medium)' supported by the entry-point code (e.g., manual import resolution via PEB walk)?",
+      "scope": "Entry block 0x140001000 (11 bytes) plus .idata section and import directory",
+      "success_criteria": "Determine whether the entry block performs any memory access, indirect jump/call, or PEB/export-table traversal",
+      "stop_condition": "Entry block semantics known and import-table/data-directory state checked",
+      "status": "open",
+      "answer": null
+    }
+  ],
+  "hypotheses": [],
+  "findings": [
+    {
+      "id": "F-1",
+      "summary": "Entry point 0x140001000 is a leaf stub returning 0",
+      "category": "OBSERVED",
+      "confidence": "high",
+      "addresses": [],
+      "evidence": [
+        {
+          "kind": "artifact",
+          "ref": "artifacts/decompile/inventory.json",
+          "note": "decompiled entry text: int32_t sub_140001000(void) { return 0; }; 11 bytes, 4 instructions, found by EntryPoint (High confidence)"
+        },
+        {
+          "kind": "artifact",
+          "ref": "artifacts/triage.json",
+          "note": "entry 0x0000000140001000, entry_in_exec true, single .text section, image_base 0x140000000"
+        },
+        {
+          "kind": "stage",
+          "ref": "decompile:open",
+          "note": "mashbox-decomp session opened on the sample and decompiled the entry function"
+        }
+      ],
+      "verification": {
+        "status": "confirmed",
+        "checked_by": "verifier",
+        "note": "",
+        "checked_evidence": [
+          {
+            "kind": "artifact",
+            "ref": "artifacts/decompile/inventory.json",
+            "note": "decompiled[0]: sub_140001000 @0x140001000, size 11, state ok, truncated false, text 'int32_t sub_140001000(void) { return 0; }' with header '11 bytes, 1 blocks, 4 instructions; found by EntryPoint (High confidence)'. total=1, unresolved=[], thunks=[] — matches the finding's description exactly."
+          },
+          {
+            "kind": "artifact",
+            "ref": "artifacts/triage.json",
+            "note": "entry 0x0000000140001000, entry_rva 0x1000, image_base 0x140000000, entry_in_exec true, sha256 85f846ad... matches sample metadata; sections list has exactly one executable section, .text at va 0x1000 raw_offset 1024 exec true (8 sections total, only .text executable)."
+          },
+          {
+            "kind": "artifact",
+            "ref": "sample/pe-gnu-marker.exe",
+            "note": "hex read at file offset 1024 (= .text raw_offset for VA 0x140001000) yields 4883ec2831c04883c428c3 — i.e. sub rsp,0x28; xor eax,eax; add rsp,0x28; ret — an 11-byte leaf stub with no calls, then 00 padding. Independently corroborates the decompiler's 4-instruction / return-0 body."
+          },
+          {
+            "kind": "stage",
+            "ref": "decompile:open",
+            "note": "manifest stage result=pass status=ok: 'mashbox-decomp session open: 1 functions, 1 decompiled, format Pe, token 0'."
+          }
+        ]
+      },
+      "created_by": "orchestrator",
+      "created_at": "2026-12-22T20:08:09+08:00"
+    },
+    {
+      "id": "F-2",
+      "summary": "Emulation confirms entry stub executes 4 instructions and exits with RAX=0",
+      "category": "OBSERVED",
+      "confidence": "high",
+      "addresses": [],
+      "evidence": [
+        {
+          "kind": "artifact",
+          "ref": "artifacts/emu/run-20261222-200544/result.json",
+          "note": "start 0x140001000, stop_reason exit, steps 4, return_value 0x0, writes 0, read_entries 0, error null"
+        },
+        {
+          "kind": "artifact",
+          "ref": "artifacts/emu/run-20261222-200544/trace.jsonl",
+          "note": "4 trace entries: 48 83 ec 28 @0x140001000; 31 c0 @0x140001004; 48 83 c4 28 @0x140001006; c3 @0x14000100a"
+        },
+        {
+          "kind": "stage",
+          "ref": "emu:run",
+          "note": "pe emulation stopped: exit after 4 steps, ret=0x0"
+        }
+      ],
+      "verification": {
+        "status": "confirmed",
+        "checked_by": "verifier",
+        "note": "",
+        "checked_evidence": [
+          {
+            "kind": "artifact",
+            "ref": "artifacts/emu/run-20261222-200544/result.json",
+            "note": "result.ok=true, mode=pe, start 0x140001000, stop_reason 'exit', steps 4, return_value 0x0, rax 0x0, rip 0x7ff900001000 (== until sentinel), writes 0, read_entries 0, trace_entries 4, trace_truncated false, imports_emulated true, error null — every field cited in the finding matches."
+          },
+          {
+            "kind": "artifact",
+            "ref": "artifacts/emu/run-20261222-200544/trace.jsonl",
+            "note": "4 trace records: seq1 0x140001000 len4 48 83 ec 28; seq2 0x140001004 len2 31 c0; seq3 0x140001006 len4 48 83 c4 28; seq4 0x14000100a len1 c3 — exactly the 4 instructions listed in the finding (sub rsp,0x28; xor eax,eax; add rsp,0x28; ret)."
+          },
+          {
+            "kind": "stage",
+            "ref": "emu:run",
+            "note": "manifest stage emu:run result=pass status=ok, summary 'xa-emu pe emulation stopped: exit after 4 steps, ret=0x0; imports are emulated stubs'."
+          },
+          {
+            "kind": "artifact",
+            "ref": "artifacts/triage.json",
+            "note": "cross-check of the traced bytes against the file: .text raw_offset 1024 at VA 0x1000 contains 4883ec2831c04883c428c3, consistent with the emulator's decoded instruction stream."
+          }
+        ]
+      },
+      "created_by": "orchestrator",
+      "created_at": "2026-12-22T20:08:09+08:00"
+    }
+  ],
+  "leads": [
+    {
+      "id": "L1",
+      "lead": "Overlay (25 bytes at file offset 5120, past last section .bss raw end) is exactly the ASCII string XA_UNIQUE_MARKER_7f3c9a1e - looks like a synthetic fixture marker, not executed code. Worth confirming nothing references the overlay at runtime.",
+      "non_evidence": true
+    }
+  ],
+  "negative_results": [],
+  "recorded_tool_calls": [
+    "call_04_qgZkKq3dPT6oeDUrDe421109",
+    "call_01_1HELCO5tbagPvSDfuegb4822",
+    "call_01_2UpbMZftsZnLvfng0Lol9328",
+    "call_01_hdfagtxiMa1t253gNQ8A9850",
+    "call_02_dfDBGpRBML3mcrnozZze4954",
+    "call_00_zURRxsV7se4I9lm76sB03184",
+    "call_02_TPRAt55xXvsqEmU6WP3u0882",
+    "call_00_OTX6HZrdVVGaixm1ujdJ7575",
+    "call_03_p1MZIfoWM5gUMlH2JSx04898",
+    "call_01_1ahTnbZup6SGDDCE9uLt7853",
+    "call_01_ufrih3zfNvgk6KMYsmn79294",
+    "call_00_1zrWu6n39Um3NVf4PabG1035",
+    "call_01_mt8CDvSppJTkdX4bPQaH5677",
+    "call_03_6BNbtk35Ou0BdeQKDYmE9430",
+    "call_01_jjgEyZme4nuAobstozP57159",
+    "call_00_3JdA0dIGChmwaAQ3Cziy4194",
+    "call_02_y7gCCL0tWTZ0uXgxPk0O0542",
+    "call_00_Ikd3jBXCcB7tTSB54uZt9113",
+    "call_01_eFfFv9YJL6RYcFBj8KvM7516",
+    "call_02_BVxLrNO8OeTAqG2GhSsi4123",
+    "call_01_BCUZfsyV7oYY471xLCc56695",
+    "call_01_gRfUc4iTQCXiXfGD6yzH4256",
+    "call_00_U6dDavurBx1HgXIcWBRZ6912",
+    "call_01_nxjj8AmNuhvWwK0NpnbL0128",
+    "call_03_7Ct1rJ75XIoFkFdybMoi3062",
+    "call_00_GPTej6ccIYOWSvtHJgXk6753",
+    "call_01_eiZahmQnaWXemOhq47cX2286",
+    "call_00_BOT66REWpwzUQmUjvggM4685",
+    "call_00_VJdJuVcdfAU3DN4zzAzC0318",
+    "call_00_ET_4NHhhaibSZam8E5Y7hTM7948",
+    "call_02_4ccdGWHkU31cukIGFStE8722",
+    "call_00_BpCwmWzLNEkJ4ewDEXDJ5667",
+    "call_00_ET_hUBFKf7CeNr0QuG1cLGX7848",
+    "call_01_ET_Ap1Qv6xj2fbG6wb2OaBp8072",
+    "call_02_8cBlXU3Syy4QSwzu75wY5004",
+    "call_01_15Kq28PbjW7OOY78z4kA1322",
+    "call_00_UswW2KJPXxszAYhYiT5w9099",
+    "call_01_EmmgfsWlfXgjlntwggIZ9457",
+    "call_01_ssT4cuVFVfYvEujU6Kgn6160",
+    "call_00_X6bHw7ElrMKEuZaa97um3482",
+    "call_00_Ix3YjBD10JlfHyJGODZH0596",
+    "call_02_OI0DlubNki70cTUopSTq8665",
+    "call_03_0TEjGNm4yEDMxuKaPI4X4875",
+    "call_00_mqynMxPvm9lAuaMxFE0k5465",
+    "call_00_f9ySC3BNpQyrM8Ida94G4331",
+    "call_01_pFu3DG0xjXk6AXwhLPvN8006",
+    "call_00_ET_gSFwmiY0ZYObi0xIkVwz8049",
+    "call_00_7w6XK4aPk0DwPttRrkCD5475",
+    "call_00_ET_aoerXU2hB9JQiD5POX8L6930",
+    "call_02_5FkqdiOvnX38MIfW2y8M7593",
+    "call_03_a7RWZdXQvp15xBFdjVdl6190",
+    "call_02_ET_inr7zfisiJ42NNKvOPJ22186",
+    "call_01_v6RN63DW9biTbu46Ysbs3603",
+    "call_01_8jYm39dUupIZnVWni4nB1300",
+    "call_02_9IjQqtrmyhmfgKvj7axq3672",
+    "call_00_7du52AIJgYqN6EF0K9lM7177",
+    "call_00_6pVOTstG95XJKO5r0N9w9214",
+    "call_00_RGNdUHlpBX6u9up0xJQY8000",
+    "call_01_UVSJusqr7Z9snjVPWOqA7245",
+    "call_02_xVfFBxvODr0yelg1Inwb7530",
+    "call_00_wzk3cOSpXnD5QPpfULiz2554",
+    "call_00_HL8Bs5ullQaZRb218YR70373",
+    "call_00_CCQkeSZ7SVM1yeuqq7Kn0140",
+    "call_03_sp8VUH1MuItxMfpfAwzU6216",
+    "call_01_53K2jmgDgFYoej9rvC355026",
+    "call_03_PziDtIAozNKTtozJKhLm4784",
+    "call_02_km01Ve0WZpAm4I9V1Dhe5515",
+    "call_00_bAX7mla4V1MVWjxlLLOB2215",
+    "call_00_jN141eqXKKrCXF7oPsyN6266",
+    "call_02_iaJEKnUlx5HfbPz9ehHR3987"
+  ]
+}

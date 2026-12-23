@@ -1,0 +1,123 @@
+{
+  "path": "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\sample\\pe-gnu-marker.exe",
+  "sha256": "85f846ad0637f89111b288617065e8e9c48a74ba53e5ff2c7f1b884385a0279d",
+  "size": 5145,
+  "format": "PE",
+  "arch": "x86-64",
+  "bits": 64,
+  "entry": "0x0000000140001000",
+  "entry_rva": "0x0000000000001000",
+  "image_base": "0x0000000140000000",
+  "parse_ok": true,
+  "parse_error": null,
+  "is_dll": false,
+  "sections": [
+    {
+      "name": ".text",
+      "va": "0x00001000",
+      "vsize": 512,
+      "raw_size": 512,
+      "raw_offset": 1024,
+      "entropy": 0.2123,
+      "exec": true,
+      "rwx": false
+    },
+    {
+      "name": ".data",
+      "va": "0x00002000",
+      "vsize": 512,
+      "raw_size": 512,
+      "raw_offset": 1536,
+      "entropy": -0.0,
+      "exec": false,
+      "rwx": false
+    },
+    {
+      "name": ".rdata",
+      "va": "0x00003000",
+      "vsize": 512,
+      "raw_size": 512,
+      "raw_offset": 2048,
+      "entropy": -0.0,
+      "exec": false,
+      "rwx": false
+    },
+    {
+      "name": ".pdata",
+      "va": "0x00004000",
+      "vsize": 512,
+      "raw_size": 512,
+      "raw_offset": 2560,
+      "entropy": -0.0,
+      "exec": false,
+      "rwx": false
+    },
+    {
+      "name": ".xdata",
+      "va": "0x00005000",
+      "vsize": 512,
+      "raw_size": 512,
+      "raw_offset": 3072,
+      "entropy": -0.0,
+      "exec": false,
+      "rwx": false
+    },
+    {
+      "name": ".idata",
+      "va": "0x00006000",
+      "vsize": 512,
+      "raw_size": 512,
+      "raw_offset": 3584,
+      "entropy": -0.0,
+      "exec": false,
+      "rwx": false
+    },
+    {
+      "name": ".reloc",
+      "va": "0x00007000",
+      "vsize": 512,
+      "raw_size": 512,
+      "raw_offset": 4096,
+      "entropy": -0.0,
+      "exec": false,
+      "rwx": false
+    },
+    {
+      "name": ".bss",
+      "va": "0x00008000",
+      "vsize": 512,
+      "raw_size": 512,
+      "raw_offset": 4608,
+      "entropy": -0.0,
+      "exec": false,
+      "rwx": false
+    }
+  ],
+  "imports": {
+    "count": 0,
+    "libraries": [],
+    "entries": []
+  },
+  "export_count": 0,
+  "has_tls": false,
+  "tls_callbacks": 0,
+  "has_resources": false,
+  "overlay_size": 25,
+  "entry_in_exec": true,
+  "apk": null,
+  "candidates": [
+    {
+      "name": "iat-obfuscation",
+      "confidence": "medium",
+      "evidence": [
+        "no imports"
+      ]
+    }
+  ],
+  "recommended_route": "native-x64",
+  "route_note": null,
+  "yara": {
+    "matches": [],
+    "error": null
+  }
+}

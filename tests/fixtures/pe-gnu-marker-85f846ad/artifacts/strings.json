@@ -1,0 +1,53 @@
+{
+  "path": "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\sample\\pe-gnu-marker.exe",
+  "sha256": "85f846ad0637f89111b288617065e8e9c48a74ba53e5ff2c7f1b884385a0279d",
+  "ascii": 7,
+  "utf16": 0,
+  "total": 7,
+  "truncated": false,
+  "dropped": 0,
+  "entries": [
+    {
+      "offset": 367,
+      "text": "`.data",
+      "encoding": "ascii",
+      "occurrences": 1
+    },
+    {
+      "offset": 408,
+      "text": ".rdata",
+      "encoding": "ascii",
+      "occurrences": 1
+    },
+    {
+      "offset": 447,
+      "text": "@.pdata",
+      "encoding": "ascii",
+      "occurrences": 1
+    },
+    {
+      "offset": 487,
+      "text": "@.xdata",
+      "encoding": "ascii",
+      "occurrences": 1
+    },
+    {
+      "offset": 527,
+      "text": "@.idata",
+      "encoding": "ascii",
+      "occurrences": 1
+    },
+    {
+      "offset": 568,
+      "text": ".reloc",
+      "encoding": "ascii",
+      "occurrences": 1
+    },
+    {
+      "offset": 5120,
+      "text": "XA_UNIQUE_MARKER_7f3c9a1e",
+      "encoding": "ascii",
+      "occurrences": 1
+    }
+  ]
+}

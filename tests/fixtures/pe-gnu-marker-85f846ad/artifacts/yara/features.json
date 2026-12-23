@@ -1,0 +1,64 @@
+{
+  "sample": {
+    "path": "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\sample\\pe-gnu-marker.exe",
+    "sha256": "85f846ad0637f89111b288617065e8e9c48a74ba53e5ff2c7f1b884385a0279d",
+    "original_sha256": "85f846ad0637f89111b288617065e8e9c48a74ba53e5ff2c7f1b884385a0279d",
+    "format": "PE",
+    "arch": "x86-64"
+  },
+  "guard": "uint16(0) == 0x5A4D",
+  "scan_target": "sample/pe-gnu-marker.exe",
+  "kinds": "all",
+  "include": null,
+  "candidates": [
+    {
+      "kind": "string",
+      "text": "XA_UNIQUE_MARKER_7f3c9a1e",
+      "encoding": "ascii",
+      "occurrences": 1,
+      "unique_count": 1,
+      "score": 25.0,
+      "name": "XA_pe_gnu_marker_str_1"
+    }
+  ],
+  "rejected": [
+    {
+      "kind": "string",
+      "reason": "length outside 8..120",
+      "text": "`.data"
+    },
+    {
+      "kind": "string",
+      "reason": "length outside 8..120",
+      "text": ".rdata"
+    },
+    {
+      "kind": "string",
+      "reason": "length outside 8..120",
+      "text": "@.pdata"
+    },
+    {
+      "kind": "string",
+      "reason": "length outside 8..120",
+      "text": "@.xdata"
+    },
+    {
+      "kind": "string",
+      "reason": "length outside 8..120",
+      "text": "@.idata"
+    },
+    {
+      "kind": "string",
+      "reason": "length outside 8..120",
+      "text": ".reloc"
+    }
+  ],
+  "opcode_skipped_reason": null,
+  "dex_skipped_reason": null,
+  "draft": {
+    "path": "artifacts/yara/draft.yara",
+    "rules": 1,
+    "compiled": true,
+    "errors": []
+  }
+}

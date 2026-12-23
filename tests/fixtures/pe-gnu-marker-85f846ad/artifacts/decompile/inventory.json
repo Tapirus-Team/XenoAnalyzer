@@ -1,0 +1,27 @@
+{
+  "entry": "0x0000000140001000",
+  "oep": null,
+  "priorities": [
+    "0x0000000140001000"
+  ],
+  "total": 1,
+  "functions": [
+    {
+      "address": "0x140001000",
+      "name": "sub_140001000",
+      "size": 11
+    }
+  ],
+  "decompiled": [
+    {
+      "address": "0x140001000",
+      "name": "sub_140001000",
+      "size": 11,
+      "state": "ok",
+      "truncated": false,
+      "text": "/* sub_140001000 @ 0x140001000\n * 11 bytes, 1 blocks, 4 instructions; found by EntryPoint (High confidence); state ok\n * structure: 0 ifs, 0 switches, 0 loops, 0 gotos, 0 labels\n * interface:\n *   signature: i32@rax sub_140001000()  [parameters proven; result likely]\n *   summary: reads {}; writes {rax}; preserves {rcx, rdx, r8, r9, r10, r11, xmm0, xmm1, xmm2, xmm3, xmm4, xmm5, ymm0h, ymm1h, ymm2h, ymm3h, ymm4h, ymm5h, ymm6h, ymm7h, ymm8h, ymm9h, ymm10h, ymm11h, ymm12h, ymm13h, ymm14h, ymm15h, fpr0, fpr1, fpr2, fpr3, fpr4, fpr5, fpr6, fpr7, fpsw, fptw, avx512}\n * body: C (types and helpers: fd_prelude.h)\n */\n// 0x140001000 sub_140001000 (11 bytes)\n// likely: the result (heuristic)\nint32_t sub_140001000(void)\n{\n    return 0;\n}\n"
+    }
+  ],
+  "unresolved": [],
+  "thunks": []
+}

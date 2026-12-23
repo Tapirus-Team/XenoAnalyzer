@@ -1,0 +1,26 @@
+{
+  "binary": "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\sample\\pe-gnu-marker.exe",
+  "sha256": "85f846ad0637f89111b288617065e8e9c48a74ba53e5ff2c7f1b884385a0279d",
+  "project": "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\decompile\\pe-gnu-marker.mbproj",
+  "info": {
+    "binary": "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\sample\\pe-gnu-marker.exe",
+    "format": "Pe",
+    "abi": "win64",
+    "functions": 1,
+    "project": "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\decompile\\pe-gnu-marker.mbproj",
+    "project_dir": "D:\\OpenSources\\XenoAnalyzer\\workspaces\\pe-gnu-marker-85f846ad\\artifacts\\decompile\\pe-gnu-marker.mbproj",
+    "token": 0,
+    "open_seconds": 0.02,
+    "limits": {
+      "rows_default": 100,
+      "rows_max": 5000,
+      "text_bytes_default": 60000,
+      "text_bytes_max": 2000000,
+      "depth_max": 8,
+      "batch_max": 64,
+      "request_bytes_max": 16777216
+    },
+    "guarantee": "every decompile text is the text a full export writes with the current project, before and after annotations"
+  },
+  "tool": "D:\\OpenSources\\XenoAnalyzer\\bin\\mashbox-decomp.exe"
+}

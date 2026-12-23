@@ -1,0 +1,63 @@
+{
+  "session_id": "ses-live-ui-fixed3",
+  "driver": "agent",
+  "profile": "auto",
+  "stages_run": [
+    "report"
+  ],
+  "stopped_at": "budget.tool_calls",
+  "note": "budget.tool_calls",
+  "next": [],
+  "report": "reports/report.md",
+  "transcript": "artifacts/harness/ses-live-ui-fixed3/transcript.jsonl",
+  "exit_code": 0,
+  "failed": false,
+  "extra": {
+    "analysis_report": "reports/analysis.md",
+    "final_response": "Let me confirm the optional-header flags, check the remaining reports, and start two independent verifications in parallel.",
+    "findings": 0,
+    "generated_at": "2026-12-22T20:17:06+08:00",
+    "playbook": "native",
+    "role_stats": [
+      {
+        "input_tokens": 21861,
+        "max_steps": 18,
+        "max_tool_calls": 30,
+        "model": "deepseek-flash",
+        "output_tokens": 4611,
+        "role": "static",
+        "steps": 3,
+        "stop_reason": "completed",
+        "tool_calls": 5
+      },
+      {
+        "input_tokens": 51319,
+        "max_steps": 10,
+        "max_tool_calls": 16,
+        "model": "deepseek-flash",
+        "output_tokens": 11156,
+        "role": "signature",
+        "steps": 5,
+        "stop_reason": "budget.tokens",
+        "tool_calls": 15
+      },
+      {
+        "input_tokens": 189967,
+        "max_steps": 20,
+        "max_tool_calls": 36,
+        "model": "deepseek-flash",
+        "output_tokens": 28185,
+        "role": "orchestrator",
+        "steps": 16,
+        "stop_reason": "budget.tool_calls",
+        "tool_calls": 55
+      }
+    ],
+    "route": "native-x64",
+    "stop_reason": "budget.tool_calls",
+    "unverified_findings": 0,
+    "notebook": "artifacts/harness/ses-live-ui-fixed3/notebook.json"
+  },
+  "analysis": "reports/analysis.md",
+  "notebook": "artifacts/harness/ses-live-ui-fixed3/notebook.json"
+}
