@@ -120,13 +120,30 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_harness = sub.add_parser("harness", help="internal harness drivers and sessions")
     _json_flag(p_harness)
-    p_harness.add_argument("action", choices=["drivers", "run", "transcript"])
+    p_harness.add_argument(
+        "action", choices=["drivers", "run", "chat", "transcript", "notebook", "archive", "ui"]
+    )
     p_harness.add_argument("--ws", help="workspace directory")
     p_harness.add_argument("--sample", help="create a workspace for this sample first")
     p_harness.add_argument("--driver", choices=_driver_choices())
     p_harness.add_argument("--profile", default="auto", choices=_profile_choices())
     p_harness.add_argument("--steps-file", help="JSON list of {action, params} steps for scripted")
-    p_harness.add_argument("--session-id")
+    p_harness.add_argument("--session-id", "--session", dest="session_id")
+    p_harness.add_argument("--role", choices=["user", "assistant", "tool"])
+    p_harness.add_argument("--query")
+    p_harness.add_argument("--offset", type=int, default=0)
+    p_harness.add_argument("--limit", type=int, default=100)
+    p_harness.add_argument("--export", choices=["markdown", "json", "jsonl"])
+    p_harness.add_argument("--out")
+    p_harness.add_argument(
+        "--messages",
+        help="JSON array of {role,content} prior turns, or path to a JSON file",
+    )
+    p_harness.add_argument(
+        "--resume",
+        action="store_true",
+        help="resume an existing session (defaults to workspace last_session)",
+    )
     p_harness.add_argument("--max-steps", type=int)
     p_harness.add_argument("--allow-host-exec", action="store_true")
     p_harness.add_argument("--goal", help="agent investigation goal")
@@ -574,6 +591,79 @@ def cmd_harness(args: argparse.Namespace) -> int:
         emit(args, payload)
         return 0
 
+    if args.action == "notebook":
+        if not args.ws:
+            raise XaError("notebook needs --ws", code="cli.args")
+        from .harness_archive import resolve_session_dir
+        from .workspace import Workspace
+
+        ws = Workspace.open(args.ws)
+        session_id, session_dir = resolve_session_dir(
+            ws, args.session_id, error_code="harness.notebook"
+        )
+        rel = f"artifacts/harness/{session_dir.name}/notebook.json"
+        path = session_dir / "notebook.json"
+        if not path.is_file():
+            raise XaError(f"notebook not found: {rel}", code="harness.notebook")
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+        payload = {
+            "ok": True,
+            "ws": str(ws.root),
+            "session_id": session_id,
+            "notebook": rel,
+            "data": loaded,
+            "findings": loaded.get("findings") or [],
+        }
+        emit(args, payload)
+        return 0
+
+    if args.action == "archive":
+        if not args.ws:
+            raise XaError("archive needs --ws", code="cli.args")
+        from .harness_archive import export_archive, load_archive_messages
+        from .workspace import Workspace
+
+        ws = Workspace.open(args.ws)
+        if args.export:
+            result = export_archive(
+                ws,
+                args.session_id,
+                fmt=args.export,
+                out_path=args.out,
+                role=args.role,
+                query=args.query,
+            )
+            human = (
+                f"session: {result['session_id']}\n"
+                f"format : {result['format']}\n"
+                f"count  : {result['count']}\n"
+                + (f"out    : {result['out']}" if result.get("out") else "")
+            )
+        else:
+            result = load_archive_messages(
+                ws,
+                args.session_id,
+                role=args.role,
+                query=args.query,
+                offset=args.offset,
+                limit=args.limit,
+            )
+            human = "\n".join(
+                [
+                    f"session: {result['session_id']}",
+                    f"source : {result['source']}",
+                    f"total  : {result['total']} matched: {result['matched']}",
+                    f"slice  : offset={result['offset']} limit={result['limit']}",
+                    f"skipped: {result['skipped_lines']}",
+                ]
+                + [
+                    f"[{msg['index']}] {msg['role']}: {(msg.get('content') or '')[:120]}"
+                    for msg in result["messages"]
+                ]
+            )
+        emit(args, result, human)
+        return 0
+
     from .workspace import Workspace
 
     if args.ws:
@@ -655,7 +745,33 @@ def cmd_harness(args: argparse.Namespace) -> int:
                 )
                 steps = loaded.get("steps") if isinstance(loaded, dict) else loaded
             kwargs = {"steps": steps}
-        driver = create_driver(args.driver, **kwargs)
+        elif driver_name == "agent":
+            kwargs = {
+                "goal": args.goal,
+                "messages": args.messages,
+                "resume": resume,
+                "mode": args.mode,
+                "profile": args.profile,
+                "baseline": None,
+                "verify": False,
+                "bootstrap": args.bootstrap,
+                "verify_findings": args.verify_findings,
+                "skip_capabilities": args.skip_capabilities,
+                "hard_budget": args.hard_budget,
+                "auto_compact": args.auto_compact,
+                "model": args.model,
+                "provider": args.provider,
+                "base_url": args.base_url,
+                "api_key": None,
+                "reasoning_effort": args.reasoning_effort,
+                "max_tokens_budget": args.max_tokens_budget,
+                "max_tool_calls": args.max_tool_calls,
+                "max_wall_sec": args.max_wall_sec,
+                "max_steps": args.max_steps,
+                "registry": rt.registry,
+                "settings": rt.settings,
+            }
+        driver = create_driver(driver_name, **kwargs)
         policy = ExecutionPolicy(
             allow_host_exec=args.allow_host_exec,
             max_steps=args.max_steps or rt.policy.max_steps,

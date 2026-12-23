@@ -232,7 +232,7 @@ def xa_harness(
     allow_decode_script: bool = False,
     skip_capabilities: bool = False,
 ) -> dict:
-    """Internal harness: op=drivers, op=run (sample or ws_path), op=transcript (ws_path)."""
+    """Internal harness: op=drivers, op=run (sample or ws_path), op=transcript, op=notebook, op=archive."""
     rt = runtime()
     p = dict(params or {})
     if op == "drivers":
@@ -262,9 +262,56 @@ def xa_harness(
             "transcript": rel,
             "events": events,
         }
+    if op == "notebook":
+        if not ws_path:
+            raise XaError("ws_path is required for notebook", code="bad-param")
+        from .harness_archive import resolve_session_dir
+
+        ws = _ws(ws_path)
+        session_id, session_dir = resolve_session_dir(
+            ws, p.get("session_id"), error_code="harness.notebook"
+        )
+        rel = f"artifacts/harness/{session_dir.name}/notebook.json"
+        path = session_dir / "notebook.json"
+        if not path.is_file():
+            raise XaError(f"notebook not found: {rel}", code="harness.notebook")
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+        return {
+            "ok": True,
+            "ws": str(ws.root),
+            "session_id": session_id,
+            "notebook": rel,
+            "data": loaded,
+            "findings": loaded.get("findings") or [],
+        }
+    if op == "archive":
+        if not ws_path:
+            raise XaError("ws_path is required for archive", code="bad-param")
+        from .harness_archive import export_archive, load_archive_messages
+
+        ws = _ws(ws_path)
+        export_fmt = p.get("export")
+        if export_fmt:
+            return export_archive(
+                ws,
+                p.get("session_id"),
+                fmt=str(export_fmt),
+                out_path=p.get("out"),
+                role=p.get("role"),
+                query=p.get("query"),
+            )
+        return load_archive_messages(
+            ws,
+            p.get("session_id"),
+            role=p.get("role"),
+            query=p.get("query"),
+            offset=int(p.get("offset", 0)),
+            limit=int(p.get("limit", 100)),
+        )
     if op != "run":
         raise XaError(
-            f"unknown harness op {op!r} (drivers|run|transcript)", code="bad-param"
+            f"unknown harness op {op!r} (drivers|run|transcript|notebook|archive)",
+            code="bad-param",
         )
     if sample:
         ws = Workspace.create(
