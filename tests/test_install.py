@@ -375,6 +375,36 @@ def test_toolchain_uses_bundled_vmp_catalog(tmp_path, monkeypatch):
     assert report["features"]["pe_unpack_vmp"] is True
 
 
+def test_skills_install_all_bundled_skills(tmp_path):
+    repo = _repo_with_skill(tmp_path)
+    extra = repo / "skills" / "vmprotect_devirt"
+    (extra / "references").mkdir(parents=True)
+    (extra / "SKILL.md").write_text(
+        "---\nname: vmprotect_devirt\ndescription: test devirt\n---\n",
+        encoding="utf-8",
+    )
+    (extra / "vmp_discover.py").write_text("print('x')\n", encoding="utf-8")
+    (extra / "references" / "discovery.md").write_text("ref\n", encoding="utf-8")
+    target = tmp_path / "installed"
+
+    result = install.install_skills(repo, target)
+
+    assert result["ok"] is True
+    assert {row["name"] for row in result["installed"]} == {
+        "xenoanalyzer",
+        "vmprotect_devirt",
+    }
+    assert (target / "xenoanalyzer" / "SKILL.md").is_file()
+    assert (target / "vmprotect_devirt" / "SKILL.md").is_file()
+    assert (target / "vmprotect_devirt" / "references" / "discovery.md").is_file()
+    checked = install.install_skills(repo, target, check=True)
+    assert checked["ok"] is True
+    assert {row["name"] for row in checked["skills"]} == {
+        "xenoanalyzer",
+        "vmprotect_devirt",
+    }
+
+
 def test_skills_reject_bad_frontmatter(tmp_path):
     repo = _repo_with_skill(tmp_path, declared="other")
     target = tmp_path / "installed"

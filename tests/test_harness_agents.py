@@ -1296,6 +1296,80 @@ def test_agent_artifact_file_tools_roundtrip(
         server.close()
 
 
+def test_agent_loads_bundled_devirt_skill_and_reference(
+    tmp_path, monkeypatch, capsys
+):
+    responses = [
+        _oai_tool("s1", "load_skill", {"skill": "vmprotect_devirt"}),
+        _oai_tool(
+            "s2",
+            "load_skill",
+            {"skill": "vmprotect_devirt", "reference": "discovery"},
+        ),
+        _oai_text("loaded vmprotect skill and discovery reference"),
+    ]
+    server = MockLlmServer(responses)
+    try:
+        _llm_env(monkeypatch, provider="openai", port=server.port, api_key="sk-skill")
+        ws = Workspace.create(pe_gnu_marker(), tmp_path / "ws")
+        code = main(
+            [
+                "harness",
+                "run",
+                "--ws",
+                str(ws.root),
+                "--driver",
+                "agent",
+                "--mode",
+                "solo",
+                "--no-bootstrap",
+                "--no-verify",
+                "--session-id",
+                "skill-e2e",
+                "--goal",
+                "inspect bundled vmprotect skill",
+                "--json",
+            ]
+        )
+        payload = json.loads(capsys.readouterr().out)
+        assert code == 0, payload
+        assert payload["ok"] is True, payload
+        assert payload["failed"] is False
+        assert len(server.requests) == len(responses)
+        first_tools = {
+            item["function"]["name"]: item["function"]
+            for item in server.requests[0]["body"]["tools"]
+        }
+        schema = first_tools["load_skill"]["parameters"]["properties"]
+        assert "skill" in schema
+        assert "reference" in schema
+        tool_payloads = []
+        for req in server.requests:
+            for msg in req["body"]["messages"]:
+                if msg.get("role") == "tool":
+                    try:
+                        tool_payloads.append(json.loads(msg.get("content") or "{}"))
+                    except (TypeError, json.JSONDecodeError):
+                        continue
+        skill_payload = tool_payloads[0]
+        assert skill_payload["ok"] is True
+        assert skill_payload["skill"]["name"] == "vmprotect_devirt"
+        assert "VMProtect Devirtualization" in skill_payload["skill"]["content"]
+        assert {ref["name"] for ref in skill_payload["skill"]["references"]} >= {
+            "discovery",
+            "architecture",
+        }
+        assert "vmp_discover.py" in {
+            item["name"] for item in skill_payload["skill"]["scripts"]
+        }
+        ref_payload = tool_payloads[-1]
+        assert ref_payload["skill"].get("reference"), ref_payload
+        assert ref_payload["skill"]["reference"]["name"] == "discovery"
+        assert "VMProtect" in ref_payload["skill"]["reference"]["content"]
+    finally:
+        server.close()
+
+
 @pytest.mark.skipif(
     os.environ.get("XA_LLM_LIVE_TEST") != "1",
     reason="NOT_RUN (set XA_LLM_LIVE_TEST=1 and XA_LLM_API_KEY)",

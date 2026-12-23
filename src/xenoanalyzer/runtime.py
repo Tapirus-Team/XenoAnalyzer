@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import difflib
 import os
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,6 +19,46 @@ from .util import now_iso, sha256_file
 from .workspace import Workspace
 
 IDLE_SECONDS = 1800
+_SKILL_NAME_RE = re.compile(r"(?m)^name:\s*(\S+)\s*$")
+_SKILL_DESC_RE = re.compile(r"(?m)^description:\s*(.+?)\s*$")
+_SCRIPT_SUFFIXES = {".py", ".ps1", ".sh", ".js", ".lua"}
+
+
+def _skill_meta(skill_md: Path) -> tuple[str, str]:
+    try:
+        text = skill_md.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return skill_md.parent.name, ""
+    name_match = _SKILL_NAME_RE.search(text)
+    desc_match = _SKILL_DESC_RE.search(text)
+    name = name_match.group(1) if name_match else skill_md.parent.name
+    description = desc_match.group(1).strip().strip('"').strip("'") if desc_match else ""
+    return name, description
+
+
+def _skill_entry(skill_dir: Path) -> dict[str, Any] | None:
+    skill_md = skill_dir / "SKILL.md"
+    if not skill_md.is_file():
+        return None
+    name, description = _skill_meta(skill_md)
+    ref_dir = skill_dir / "references"
+    references = []
+    if ref_dir.is_dir():
+        for path in sorted(ref_dir.glob("*.md"), key=lambda p: p.name):
+            if path.is_file():
+                references.append({"name": path.stem, "path": str(path)})
+    scripts = []
+    for path in sorted(skill_dir.iterdir(), key=lambda p: p.name):
+        if path.is_file() and path.suffix.lower() in _SCRIPT_SUFFIXES:
+            scripts.append({"name": path.name, "path": str(path)})
+    return {
+        "name": name,
+        "dir": skill_dir.name,
+        "description": description,
+        "path": str(skill_md),
+        "references": references,
+        "scripts": scripts,
+    }
 
 
 @dataclass(frozen=True)
@@ -129,6 +170,24 @@ class WorkflowRuntime:
                 pass
 
     # -- catalog ---------------------------------------------------------
+    def _skills_root(self) -> Path:
+        from . import install
+
+        repo = getattr(self.settings, "repo", None)
+        if repo is None:
+            repo = Path(__file__).resolve().parents[2]
+        return install._skills_root(Path(repo))
+
+    def skill_index(self) -> list[dict[str, Any]]:
+        root = self._skills_root()
+        items = []
+        for child in sorted(root.iterdir(), key=lambda p: p.name):
+            if child.is_dir():
+                entry = _skill_entry(child)
+                if entry is not None:
+                    items.append(entry)
+        return items
+
     def catalog(self, *, include_schemas: bool = True, refresh: bool = False) -> dict:
         doctor = self.toolchain.probe(force=refresh)
         stages = [
@@ -180,6 +239,7 @@ class WorkflowRuntime:
                 for spec in self.registry.query_domains()
             ],
             "actions": actions,
+            "skills": self.skill_index(),
             "skill_refs": [
                 {
                     "name": spec.name,
@@ -463,6 +523,65 @@ class WorkflowRuntime:
         return spec.handler(self, params)
 
     # -- skills ----------------------------------------------------------
+    def _select_bundled_skill(
+        self,
+        skills: list[dict[str, Any]],
+        skill: str | None,
+        reference: str | None,
+    ) -> dict[str, Any] | None:
+        if not skill:
+            if reference:
+                raise XaError(
+                    "reference requires skill", code="skill.reference_requires_skill"
+                )
+            return None
+        selected = next(
+            (
+                item
+                for item in skills
+                if item["name"] == skill or item["dir"] == skill
+            ),
+            None,
+        )
+        if selected is None:
+            names = ", ".join(item["name"] for item in skills)
+            raise XaError(
+                f"unknown skill {skill!r}; available: {names}",
+                code="skill.not_found",
+            )
+        path = Path(selected["path"])
+        try:
+            content = path.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            raise XaError(f"cannot read skill {skill}: {exc}", code="skill.read") from exc
+        result: dict[str, Any] = {
+            **selected,
+            "content": content,
+        }
+        if reference:
+            ref_name = Path(reference).name
+            if ref_name.endswith(".md"):
+                ref_name = ref_name[:-3]
+            ref = next(
+                (item for item in selected["references"] if item["name"] == ref_name),
+                None,
+            )
+            if ref is None:
+                names = ", ".join(item["name"] for item in selected["references"])
+                raise XaError(
+                    f"unknown reference {reference!r} in skill {selected['name']}; available: {names}",
+                    code="skill.reference_not_found",
+                )
+            ref_path = Path(ref["path"])
+            try:
+                ref_content = ref_path.read_text(encoding="utf-8", errors="replace")
+            except OSError as exc:
+                raise XaError(
+                    f"cannot read reference {reference}: {exc}", code="skill.read"
+                ) from exc
+            result["reference"] = {**ref, "content": ref_content}
+        return result
+
     def load_skill_bundle(
         self,
         *,
@@ -470,13 +589,12 @@ class WorkflowRuntime:
         stopped_at: str | None = None,
         stage: str | None = None,
         include_entry: bool = False,
+        skill: str | None = None,
+        reference: str | None = None,
     ) -> dict:
-        from . import install
-
-        repo = getattr(self.settings, "repo", None)
-        if repo is None:
-            repo = Path(__file__).resolve().parents[2]
-        skills_root = install._skills_root(Path(repo))
+        skills_root = self._skills_root()
+        skills = self.skill_index()
+        selected_skill = self._select_bundled_skill(skills, skill, reference)
         entry_path = skills_root / "xenoanalyzer" / "SKILL.md"
         entry_text = None
         if include_entry and entry_path.is_file():
@@ -506,6 +624,8 @@ class WorkflowRuntime:
                 ref = self.registry.skill_ref(name)
                 if ref is not None and ref not in selected:
                     selected.append(ref)
+        elif selected_skill is not None:
+            selected = []
         else:
             selected = list(refs)
         references = []
@@ -527,7 +647,13 @@ class WorkflowRuntime:
                     "content": content,
                 }
             )
-        return {"ok": True, "entry": entry_text, "references": references}
+        return {
+            "ok": True,
+            "entry": entry_text,
+            "skills": skills,
+            "skill": selected_skill,
+            "references": references,
+        }
 
 
 __all__ = [

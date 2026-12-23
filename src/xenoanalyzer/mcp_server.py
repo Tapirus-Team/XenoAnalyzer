@@ -210,13 +210,17 @@ def xa_skill(
     stopped_at: str | None = None,
     stage: str | None = None,
     include_entry: bool = False,
+    skill: str | None = None,
+    reference: str | None = None,
 ) -> dict:
-    """Load skill references filtered by route, stage, or stopped_at; optionally include SKILL.md."""
+    """List bundled skills and load skill references filtered by route/stage; pass skill (and optional reference) to load a bundled skill."""
     return runtime().load_skill_bundle(
         route=route,
         stopped_at=stopped_at,
         stage=stage,
         include_entry=include_entry,
+        skill=skill,
+        reference=reference,
     )
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 from conftest import pe_gnu_marker
@@ -177,6 +178,86 @@ def test_skill_bundle_route_filter_and_plugin_refs(tmp_path, capsys):
     assert code == 0
     payload = json.loads(capsys.readouterr().out)
     assert {ref["name"] for ref in payload["references"]} == set(names)
+
+
+def test_bundled_devirt_skills_list_and_selective_load(capsys):
+    runtime = _runtime()
+    bundle = runtime.load_skill_bundle()
+    skills = {item["name"]: item for item in bundle["skills"]}
+    expected = {
+        "xenoanalyzer",
+        "vmprotect_devirt",
+        "virbox_devirt",
+        "themida_devirt",
+        "code_virtualizer_devirt",
+    }
+    assert expected <= set(skills)
+    for name in expected - {"xenoanalyzer"}:
+        entry = skills[name]
+        assert entry["description"]
+        assert entry["references"]
+        assert entry["scripts"]
+        assert Path(entry["path"]).is_file()
+    assert {ref["name"] for ref in skills["vmprotect_devirt"]["references"]} == {
+        "architecture",
+        "discovery",
+        "rebuild-and-verify",
+        "static-devirt",
+        "unpack-and-dump",
+    }
+    assert {item["name"] for item in skills["vmprotect_devirt"]["scripts"]} == {
+        "vmp312_check.py",
+        "vmp_discover.py",
+    }
+    catalog = runtime.catalog(include_schemas=False)
+    assert expected <= {item["name"] for item in catalog["skills"]}
+
+    loaded = runtime.load_skill_bundle(skill="vmprotect_devirt")
+    assert loaded["skill"]["name"] == "vmprotect_devirt"
+    assert "VMProtect Devirtualization" in loaded["skill"]["content"]
+    assert loaded["references"] == []
+    assert "reference" not in loaded["skill"]
+
+    ref = runtime.load_skill_bundle(
+        skill="vmprotect_devirt", reference="discovery"
+    )
+    assert ref["skill"]["reference"]["name"] == "discovery"
+    assert "VMProtect" in ref["skill"]["reference"]["content"]
+    ref_md = runtime.load_skill_bundle(
+        skill="virbox_devirt", reference="architecture.md"
+    )
+    assert ref_md["skill"]["reference"]["name"] == "architecture"
+    assert "Virbox" in ref_md["skill"]["reference"]["content"]
+
+    with pytest.raises(XaError) as unknown:
+        runtime.load_skill_bundle(skill="missing_skill")
+    assert unknown.value.code == "skill.not_found"
+    with pytest.raises(XaError) as unknown_ref:
+        runtime.load_skill_bundle(skill="vmprotect_devirt", reference="missing")
+    assert unknown_ref.value.code == "skill.reference_not_found"
+    with pytest.raises(XaError) as ref_only:
+        runtime.load_skill_bundle(reference="discovery")
+    assert ref_only.value.code == "skill.reference_requires_skill"
+
+    code = main(["skill", "--list", "--json"])
+    assert code == 0
+    listed = json.loads(capsys.readouterr().out)
+    assert expected <= {item["name"] for item in listed["skills"]}
+    code = main(
+        [
+            "skill",
+            "--skill",
+            "themida_devirt",
+            "--reference",
+            "discovery",
+            "--json",
+        ]
+    )
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["skill"]["name"] == "themida_devirt"
+    assert payload["skill"]["reference"]["name"] == "discovery"
+    assert "Themida" in payload["skill"]["content"]
 
 
 def test_harness_cli_scripted_round_trip(tmp_path, capsys):

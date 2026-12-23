@@ -87,6 +87,12 @@ def test_catalog_and_workspace_round_trip(tmp_path):
     assert {b["name"] for b in catalog["backends"]["decompile"]} == {"mashbox-decomp"}
     assert {"droidsaw", "apkparser"} <= {b["name"] for b in catalog["backends"]["apk_audit"]}
     assert any(plugin["name"] == "core" for plugin in catalog["plugins"])
+    assert {
+        "vmprotect_devirt",
+        "virbox_devirt",
+        "themida_devirt",
+        "code_virtualizer_devirt",
+    } <= {item["name"] for item in catalog["skills"]}
 
     sample = str(pe_gnu_marker())
     init = _payload(_call("xa_workspace", {"op": "init", "sample": sample, "root": str(tmp_path)}))
@@ -114,6 +120,16 @@ def test_catalog_and_workspace_round_trip(tmp_path):
     assert skill["ok"] is True
     names = {ref["name"] for ref in skill["references"]}
     assert {"analysis", "capabilities", "native-decompile", "report", "triage", "yara"} <= names
+    loaded = _payload(
+        _call(
+            "xa_skill",
+            {"skill": "code_virtualizer_devirt", "reference": "architecture"},
+        )
+    )
+    assert loaded["skill"]["name"] == "code_virtualizer_devirt"
+    assert loaded["skill"]["reference"]["name"] == "architecture"
+    assert "Code Virtualizer" in loaded["skill"]["content"]
+    assert loaded["skill"]["reference"]["content"]
 
     drivers = _payload(_call("xa_harness", {"op": "drivers"}))
     assert drivers["ok"] is True

@@ -114,8 +114,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_skill.add_argument("--route")
     p_skill.add_argument("--stopped-at")
     p_skill.add_argument("--stage")
+    p_skill.add_argument("--skill", help="load a bundled skill by name (e.g. vmprotect_devirt)")
+    p_skill.add_argument("--reference", help="load one reference manual of --skill by name")
     p_skill.add_argument("--entry", action="store_true", help="include SKILL.md text")
-    p_skill.add_argument("--list", action="store_true", help="list references without contents")
+    p_skill.add_argument("--list", action="store_true", help="list skills and references without contents")
     p_skill.set_defaults(func=cmd_skill)
 
     p_harness = sub.add_parser("harness", help="internal harness drivers and sessions")
@@ -487,6 +489,8 @@ def cmd_skill(args: argparse.Namespace) -> int:
             stopped_at=args.stopped_at,
             stage=args.stage,
             include_entry=args.entry,
+            skill=args.skill,
+            reference=args.reference,
         )
     finally:
         rt.close()
@@ -494,6 +498,7 @@ def cmd_skill(args: argparse.Namespace) -> int:
         payload = {
             "ok": True,
             "entry": bundle.get("entry"),
+            "skills": bundle.get("skills", []),
             "references": [
                 {
                     "name": ref["name"],
@@ -504,12 +509,15 @@ def cmd_skill(args: argparse.Namespace) -> int:
             ],
         }
         human = "\n".join(
-            f"{ref['name']:<20} {ref['summary']}" for ref in payload["references"]
+            [f"skill: {item['name']:<24} {item['description']}" for item in payload["skills"]]
+            + [f"{ref['name']:<20} {ref['summary']}" for ref in payload["references"]]
         )
     else:
         payload = bundle
+        skill = bundle.get("skill")
         human = "\n".join(
-            f"{ref['name']:<20} {ref['path']}" for ref in payload["references"]
+            ([f"skill: {skill['name']} {skill['path']}"] if skill else [])
+            + [f"{ref['name']:<20} {ref['path']}" for ref in payload["references"]]
         )
     emit(args, payload, human)
     return 0

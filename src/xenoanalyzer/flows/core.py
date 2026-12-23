@@ -308,6 +308,8 @@ def action_skill_load(rt, params: dict) -> dict:
         stopped_at=params.get("stopped_at"),
         stage=params.get("stage"),
         include_entry=bool(params.get("include_entry", False)),
+        skill=params.get("skill"),
+        reference=params.get("reference"),
     )
 
 
@@ -489,8 +491,8 @@ def plugin() -> ToolflowPlugin:
         ),
         ActionSpec(
             name="skill.load",
-            description="load skill reference documents filtered by route or stage",
-            input_schema={"type": "object", "properties": {"route": {"type": "string"}, "stopped_at": {"type": "string"}, "stage": {"type": "string"}, "include_entry": {"type": "boolean"}}},
+            description="load bundled skills or skill reference documents filtered by route or stage",
+            input_schema={"type": "object", "properties": {"route": {"type": "string"}, "stopped_at": {"type": "string"}, "stage": {"type": "string"}, "include_entry": {"type": "boolean"}, "skill": {"type": "string"}, "reference": {"type": "string"}}},
             handler=action_skill_load,
             mutating=False,
             requires_ws=False,

@@ -67,6 +67,48 @@ where = ["src"]
     "skills/xenoanalyzer/references/unpack-themida.md",
     "skills/xenoanalyzer/references/devirt-tvm.md",
 ]
+"share/xenoanalyzer/skills/vmprotect_devirt" = [
+    "skills/vmprotect_devirt/SKILL.md",
+    "skills/vmprotect_devirt/vmp_discover.py",
+    "skills/vmprotect_devirt/vmp312_check.py",
+]
+"share/xenoanalyzer/skills/vmprotect_devirt/references" = [
+    "skills/vmprotect_devirt/references/architecture.md",
+    "skills/vmprotect_devirt/references/discovery.md",
+    "skills/vmprotect_devirt/references/rebuild-and-verify.md",
+    "skills/vmprotect_devirt/references/static-devirt.md",
+    "skills/vmprotect_devirt/references/unpack-and-dump.md",
+]
+"share/xenoanalyzer/skills/virbox_devirt" = [
+    "skills/virbox_devirt/SKILL.md",
+    "skills/virbox_devirt/virbox_discover.py",
+]
+"share/xenoanalyzer/skills/virbox_devirt/references" = [
+    "skills/virbox_devirt/references/architecture.md",
+    "skills/virbox_devirt/references/discovery.md",
+    "skills/virbox_devirt/references/rebuild-and-verify.md",
+    "skills/virbox_devirt/references/unpack-and-lift.md",
+]
+"share/xenoanalyzer/skills/themida_devirt" = [
+    "skills/themida_devirt/SKILL.md",
+    "skills/themida_devirt/themida_discover.py",
+]
+"share/xenoanalyzer/skills/themida_devirt/references" = [
+    "skills/themida_devirt/references/architecture.md",
+    "skills/themida_devirt/references/discovery.md",
+    "skills/themida_devirt/references/rebuild-and-verify.md",
+    "skills/themida_devirt/references/unpack-and-lift.md",
+]
+"share/xenoanalyzer/skills/code_virtualizer_devirt" = [
+    "skills/code_virtualizer_devirt/SKILL.md",
+    "skills/code_virtualizer_devirt/cv_discover.py",
+]
+"share/xenoanalyzer/skills/code_virtualizer_devirt/references" = [
+    "skills/code_virtualizer_devirt/references/architecture.md",
+    "skills/code_virtualizer_devirt/references/discovery.md",
+    "skills/code_virtualizer_devirt/references/rebuild-and-verify.md",
+    "skills/code_virtualizer_devirt/references/trace-and-lift.md",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

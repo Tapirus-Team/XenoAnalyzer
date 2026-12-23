@@ -1,4 +1,4 @@
 include README.md
 include rules/protectors.yara
-recursive-include skills/xenoanalyzer *
+recursive-include skills *
 recursive-include tern-plugin *

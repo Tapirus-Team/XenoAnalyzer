@@ -25,7 +25,6 @@ from .util import read_json, sha256_file, write_json
 MCP_TIMEOUT_MS = 600_000
 SKILLS_DIR = "skills"
 TERN_PLUGIN_DIR = "tern-plugin"
-SKILL_PREFIX = "xenoanalyzer"
 # Pre-rename installs ("xanalyzer") and older split skills ("xenoanalyzer-*") are stale.
 LEGACY_PREFIXES = ("xanalyzer", "xenoanalyzer-")
 _NAME_RE = re.compile(r"(?m)^name:\s*(\S+)\s*$")
@@ -462,10 +461,12 @@ def _skills_root(repo: Path) -> Path:
 def _source_skills(repo: Path) -> list[Path]:
     root = _skills_root(repo)
     skills = sorted(
-        child for child in root.iterdir() if child.is_dir() and child.name.startswith(SKILL_PREFIX)
+        child
+        for child in root.iterdir()
+        if child.is_dir() and (child / "SKILL.md").is_file()
     )
     if not skills:
-        raise XaError(f"no {SKILL_PREFIX}* skill under {root}", code="install.skills")
+        raise XaError(f"no SKILL.md skills under {root}", code="install.skills")
     return skills
 
 
@@ -651,7 +652,7 @@ def install_skills(
     force: bool = False,
     dry_run: bool = False,
 ) -> dict[str, Any]:
-    """Copy skills/xenoanalyzer* into target and remove legacy top-level skills."""
+    """Copy all bundled skills/* directories into target and remove legacy top-level skills."""
     repo = Path(repo).expanduser()
     target = Path(target).expanduser()
     if check:

@@ -1,26 +1,49 @@
 # XenoAnalyzer skills
 
-一个 `xenoanalyzer` skill + 9 份阶段手册 + 2 份方法与报告手册（共 11 份 references），对应 `xa` CLI 的 12 个子命令与 `xa-mcp` 的 8 个工具。
+一个 `xenoanalyzer` skill + 9 份阶段手册 + 2 份方法与报告手册（共 11 份 references），以及 4 个独立脱壳/反虚拟化专项 skill：
 
-工具描述负责单阶段怎么调，skill 只负责顺序、判读与交付：`xa-mcp` 的 server instructions 与每个 `xa_*` 工具的 docstring 已给出参数和门禁；`SKILL.md` 只保留入口、`stopped_at` 分支与跨阶段口径，参考手册放进 `references/`，由路由决定加载哪一份。外部 harness 可通过 `xa catalog --json` 与 `xa skill --route <route> --json` 动态发现阶段与手册。
+- `vmprotect_devirt`：VMProtect 3.12 静态反虚拟化（含 `vmp_discover.py` / `vmp312_check.py`）
+- `virbox_devirt`：Virbox Protector x64 脱壳与混合反虚拟化（含 `virbox_discover.py`）
+- `themida_devirt`：Oreans Themida x64 3.2.4 脱壳与反虚拟化（含 `themida_discover.py`）
+- `code_virtualizer_devirt`：Oreans Code Virtualizer 4.0 脱壳与反虚拟化（含 `cv_discover.py`）
+
+工具描述负责单阶段怎么调，skill 只负责顺序、判读与交付：`xa-mcp` 的 server instructions 与每个 `xa_*` 工具的 docstring 已给出参数和门禁；`SKILL.md` 只保留入口、`stopped_at` 分支与跨阶段口径，参考手册放进 `references/`，由路由决定加载哪一份。内部 harness 通过 `load_skill` 工具选择调用：不带参数返回 `skills` 列表（名称、描述、references/scripts 元数据）；`skill=<name>` 加载对应 `SKILL.md`，`reference=<name>` 加载该 skill 的单份参考手册。外部 harness 可通过 `xa catalog --json`、`xa skill --list --json` 与 `xa skill --route <route> --json` 动态发现阶段、专项 skill 与手册。
 
 ## 结构
 
 ```text
-skills/xenoanalyzer/
-  SKILL.md                    # 唯一入口：pipeline、路由分支、报告口径、交付
-  references/
-    triage.md                 # 侦察、route 判读、§0 能力面读法
-    analysis.md               # 详细分析回路、证据分级、停止/交接
-    report.md                 # 技术报告模板、E/S 引用、质量检查
-    unpack-vmp.md             # vmp-unpack
-    unpack-themida.md         # unthemidator
-    devirt-tvm.md             # tvm-recover
-    native-decompile.md       # mashbox-decomp 原生反编译
-    capabilities.md           # capa-rs 能力与安全检查
-    emulation.md              # xa-emu / unicorn
-    apk.md                    # rust_ASC + droidsaw/apkparser 容器审计
-    yara.md                   # yara-x
+skills/
+  xenoanalyzer/
+    SKILL.md                  # 唯一入口：pipeline、路由分支、报告口径、交付
+    references/
+      triage.md               # 侦察、route 判读、§0 能力面读法
+      analysis.md             # 详细分析回路、证据分级、停止/交接
+      report.md               # 技术报告模板、E/S 引用、质量检查
+      unpack-vmp.md           # vmp-unpack
+      unpack-themida.md       # unthemidator
+      devirt-tvm.md           # tvm-recover
+      native-decompile.md     # mashbox-decomp 原生反编译
+      capabilities.md         # capa-rs 能力与安全检查
+      emulation.md            # xa-emu / unicorn
+      apk.md                  # rust_ASC + droidsaw/apkparser 容器审计
+      yara.md                 # yara-x
+  vmprotect_devirt/
+    SKILL.md
+    references/{discovery,architecture,unpack-and-dump,static-devirt,rebuild-and-verify}.md
+    vmp_discover.py
+    vmp312_check.py
+  virbox_devirt/
+    SKILL.md
+    references/{discovery,architecture,unpack-and-lift,rebuild-and-verify}.md
+    virbox_discover.py
+  themida_devirt/
+    SKILL.md
+    references/{discovery,architecture,unpack-and-lift,rebuild-and-verify}.md
+    themida_discover.py
+  code_virtualizer_devirt/
+    SKILL.md
+    references/{discovery,architecture,trace-and-lift,rebuild-and-verify}.md
+    cv_discover.py
 ```
 
 | 参考手册 | 何时加载 | 主要命令 |
@@ -48,7 +71,7 @@ uv run xa install skills --force   # 覆盖已存在目录
 
 当前仅支持 Windows x64；macOS/Linux 暂不支持。
 
-只复制 `skills/xenoanalyzer*`；安装时清理目标目录里旧的顶层 `xenoanalyzer-*` skill，不动其它 skill。
+复制 `skills/` 下所有包含 `SKILL.md` 的 skill（`xenoanalyzer` + 4 个专项 skill）；安装时清理目标目录里旧的顶层 `xenoanalyzer-*` skill，不动其它 skill。
 
 ## 读报告 §0 的口径
 

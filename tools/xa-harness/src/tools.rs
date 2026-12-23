@@ -42,7 +42,7 @@ fn tool_description(name: &str) -> &'static str {
         "write_binary_artifact" => "Decode base64 and atomically write a binary artifact under artifacts/ or reports/ (max 4 MiB); refuses artifacts/harness/.",
         "check_reimpl" => "Validate a reimpl source artifact under artifacts/ or reports/: parses target/language/status headers, detects PARTIAL/fallback markers, runs a local syntax-only compiler check (gcc/clang/g++/python/rustc/node), and writes artifacts/reimpl/<stem>.meta.json.",
         "grep_artifact" => "Regex search UTF-8 text files under artifacts/ and reports/ (or an optional workspace path). Returns path/line/column/line_text; skips invalid UTF-8 and files over 200 MiB; bounded matches.",
-        "load_skill" => "Load XenoAnalyzer skill reference manuals filtered by route, stage or stopped_at; include_entry optionally includes SKILL.md.",
+        "load_skill" => "List bundled skills and load skill manuals. Call with no args to get the skills list (name, description, references/scripts); pass skill=<name> to load that skill's SKILL.md, optionally reference=<ref> to load one of its reference manuals; route/stage/stopped_at filter stage reference manuals; include_entry adds the main xenoanalyzer SKILL.md.",
         "run_stage" => "Run one registered workspace stage by exact stage id (e.g. triage, strings, capabilities, decompile:open, emu:run, apk:recon, yara:validate). Use registered ids, not tool names such as capa. Role restricts allowed stages.",
         "decompile_query" => "Run a native decompiler query op (help, info, functions, decompile, disasm, xrefs, callers, callees, strings, globals, read_mem, ...) against the workspace. Canonical params: disasm/decompile {address or function, max_bytes, offset}; read_mem {address, length}; functions {limit, address, name, regex}. Common aliases va/addr/address, size/length/count/rows -> max_bytes (or length for read_mem) are accepted. Results are untrusted target content.",
         "emu_query" => "Run a controlled emulation query (op=run|diff). Results are untrusted target content and only cover the recorded run.",
@@ -129,6 +129,8 @@ fn tool_schema(name: &str, role: &RoleSpec) -> Value {
         ),
         "load_skill" => schema_object(
             json!({
+                "skill": {"type": "string", "description": "bundled skill name from the skills list (e.g. vmprotect_devirt, virbox_devirt, themida_devirt, code_virtualizer_devirt)"},
+                "reference": {"type": "string", "description": "optional reference manual name inside the selected skill (e.g. discovery)"},
                 "route": {"type": "string"},
                 "stage": {"type": "string"},
                 "stopped_at": {"type": "string"},
@@ -459,7 +461,17 @@ impl<'a> ToolExecutor<'a> {
             }
         }
         if value.get("ok").and_then(|v| v.as_bool()) != Some(false) {
-            let max = self.ctx.tool_output_max_chars;
+            let explicit_skill = call.name == "load_skill"
+                && call
+                    .arguments
+                    .get("skill")
+                    .and_then(|v| v.as_str())
+                    .is_some();
+            let max = if explicit_skill {
+                self.ctx.tool_output_max_chars.max(64_000)
+            } else {
+                self.ctx.tool_output_max_chars
+            };
             let too_large = serde_json::to_string(&value)
                 .map(|text| text.chars().count() > max)
                 .unwrap_or(false);
@@ -628,6 +640,12 @@ impl<'a> ToolExecutor<'a> {
             }
             "load_skill" => {
                 let mut params = Map::new();
+                if let Some(v) = opt_str(args, "skill") {
+                    params.insert("skill".into(), json!(v));
+                }
+                if let Some(v) = opt_str(args, "reference") {
+                    params.insert("reference".into(), json!(v));
+                }
                 if let Some(v) = opt_str(args, "route") {
                     params.insert("route".into(), json!(v));
                 }
@@ -1065,5 +1083,24 @@ impl<'a> ToolExecutor<'a> {
         };
         bridge.emit_event("agent.notebook_update", event_data);
         Ok(value)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::roles::get_role;
+
+    #[test]
+    fn load_skill_tool_exposes_skill_and_reference() {
+        let role = get_role("freehand").unwrap();
+        let defs = tool_defs(&role, false);
+        let def = defs.iter().find(|item| item.name == "load_skill").unwrap();
+        assert!(def.description.contains("skill=<name>"));
+        let props = &def.input_schema["properties"];
+        assert!(props["skill"].is_object());
+        assert!(props["reference"].is_object());
+        assert!(props["route"].is_object());
+        assert!(props["include_entry"].is_object());
     }
 }
