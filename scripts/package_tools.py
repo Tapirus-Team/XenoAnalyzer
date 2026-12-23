@@ -19,6 +19,7 @@ CAPA_SIGS_IGNORE = {".git", "__pycache__"}
 FILES = (
     "bin/mashbox-decomp.exe",
     "bin/xa-emu.exe",
+    "bin/xa-harness.exe",
     "bin/rust_ASC.exe",
     "bin/vmp-unpack.exe",
     "bin/unthemidator.exe",

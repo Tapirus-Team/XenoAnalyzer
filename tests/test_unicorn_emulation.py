@@ -494,3 +494,135 @@ def test_faulthandler_enabled_without_unicorn_access_violation_noise():
     )
     assert proc.returncode == 0, proc.stderr
     assert "Windows fatal exception" not in proc.stderr
+
+
+def test_pe_abnormal_entry_diagnosis_candidates_and_report(pe32_ws):
+    import time
+
+    from xenoanalyzer.flows.emulate import render_emulation
+
+    facts = triage.facts_for(pe32_ws)
+    entry = facts["entry"]
+    entry_int = int(entry, 16)
+    start_va = entry_int + 0x1000
+    inv_path = pe32_ws.root / "artifacts" / "decompile" / "inventory.json"
+    inv_path.parent.mkdir(parents=True, exist_ok=True)
+    inv_path.write_text(
+        json.dumps(
+            {
+                "functions": [
+                    {"address": hex(start_va + 0x100), "name": "sub_1", "size": 64},
+                    {"address": hex(start_va + 0x200), "name": "WinMain", "size": 128},
+                    {"address": hex(start_va + 0x300), "name": "sub_2", "size": 64},
+                    {"address": hex(start_va + 0x400), "name": "sub_3", "size": 64},
+                    {"address": hex(start_va + 0x500), "name": "sub_4", "size": 64},
+                    {"address": hex(start_va + 0x600), "name": "sub_5", "size": 64},
+                    {"address": hex(start_va + 0x700), "name": "tiny", "size": 8},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    candidate = {
+        "payload": {
+            "mode": "pe",
+            "stop_reason": "error",
+            "steps": 2,
+            "bits": facts.get("bits"),
+            "error": {"address": "0x0", "message": "UC_ERR_READ_UNMAPPED"},
+            "return_value": None,
+            "non_deterministic": False,
+            "inferred_imports": [],
+        },
+        "argv": ["unicorn"],
+        "exit_code": 1,
+        "artifacts": [],
+        "run_id": "run-diag",
+        "tool": "unicorn",
+        "tool_version": "test",
+        "bits": facts.get("bits"),
+    }
+    result = emulate._record_candidate(
+        pe32_ws,
+        candidate,
+        time.monotonic(),
+        engine="unicorn",
+        fallback_from=None,
+        record=True,
+    )
+    assert result["status"] == "failed"
+    assert result["ok"] is False
+    diag = result["diagnosis"]
+    assert diag["failure_kind"] == "abnormal_entry_or_missing_context"
+    assert diag["entry_in_function_table"] is False
+    assert int(diag["effective_start"], 16) == entry_int
+    assert diag["fault_addr"] == "0x0"
+    assert len(diag["candidate_entries"]) == 5
+    assert diag["candidate_entries"][0]["name"] == "WinMain"
+    assert diag["candidate_entries"][0]["va"] == hex(start_va + 0x200)
+    assert all(item["name"] != "tiny" for item in diag["candidate_entries"])
+    assert "decompile_query op=disasm address=" in diag["next_hint"]
+    assert hex(start_va + 0x200) in diag["next_hint"]
+    assert "2 step" in diag["next_hint"]
+    record = pe32_ws.latest("emu:run")
+    assert record["status"] == "failed"
+    assert record["verification"]["result"] == "fail"
+    assert record["data"]["diagnosis"]["failure_kind"] == (
+        "abnormal_entry_or_missing_context"
+    )
+    lines = render_emulation(pe32_ws, {"emu:run": record}, None)
+    text = "\n".join(lines)
+    assert "- diagnosis: abnormal_entry_or_missing_context — " in text
+    assert "- candidate entries: " in text
+    assert hex(start_va + 0x200) in text
+
+    inv_path.write_text(
+        json.dumps(
+            {
+                "functions": [
+                    {"address": entry, "name": "entry", "size": 32},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    unmapped = emulate._diagnose_failure(
+        pe32_ws,
+        {
+            "stop_reason": "error",
+            "steps": 100,
+            "bits": facts.get("bits"),
+            "error": {"address": "0x12345678", "message": "UC_ERR_READ_UNMAPPED"},
+        },
+        mode="pe",
+        start=None,
+    )
+    assert unmapped["failure_kind"] == "unmapped_memory_access"
+    assert unmapped["entry_in_function_table"] is True
+    runtime_error = emulate._diagnose_failure(
+        pe32_ws,
+        {
+            "stop_reason": "error",
+            "steps": 4,
+            "bits": facts.get("bits"),
+            "error": {"address": "0x401000", "message": "division by zero"},
+        },
+        mode="pe",
+        start=None,
+    )
+    assert runtime_error["failure_kind"] == "runtime_error"
+    assert (
+        emulate._diagnose_failure(
+            pe32_ws,
+            {"stop_reason": "error", "steps": 1, "error": {}},
+            mode="code",
+            start=0x1000,
+        )
+        is None
+    )
+    assert (
+        emulate._diagnose_failure(
+            pe32_ws, {"stop_reason": "exit", "steps": 1}, mode="pe", start=None
+        )
+        is None
+    )

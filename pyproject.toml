@@ -24,6 +24,7 @@ dependencies = [
     "lief>=0.17,<0.18",
     "capstone>=5.0,<6",
     "unicorn>=2.1,<3",
+    "tern-sdk>=1.0.1,<2",
 ]
 
 [project.optional-dependencies]
@@ -47,6 +48,11 @@ where = ["src"]
 
 [tool.setuptools.data-files]
 "share/xenoanalyzer/rules" = ["rules/protectors.yara"]
+"share/xenoanalyzer/tern-plugin" = [
+    "tern-plugin/plugin.toml",
+    "tern-plugin/host.luau",
+    "tern-plugin/window.luau",
+]
 "share/xenoanalyzer/skills/xenoanalyzer" = ["skills/xenoanalyzer/SKILL.md"]
 "share/xenoanalyzer/skills/xenoanalyzer/references" = [
     "skills/xenoanalyzer/references/analysis.md",

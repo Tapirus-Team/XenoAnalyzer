@@ -129,7 +129,7 @@ def xa_workspace(
             {
                 "sample": sample,
                 "force": force,
-                "root": root or rt.settings.workspaces,
+                "root": rt.settings.workspace_root_for(sample, root),
             },
         )
     if op == "status":
@@ -151,6 +151,7 @@ def xa_pipeline(
     baseline: list[str] | None = None,
     verify: bool = False,
     allow_host_exec: bool = False,
+    skip_capabilities: bool = False,
     root: str | None = None,
 ) -> dict:
     """Run a whole profile end to end (init -> triage -> chain -> report)."""
@@ -160,6 +161,7 @@ def xa_pipeline(
         baseline=baseline,
         verify=verify,
         allow_host_exec=allow_host_exec,
+        skip_capabilities=skip_capabilities,
         ws_root=root,
         runtime=runtime(),
     )
@@ -227,6 +229,8 @@ def xa_harness(
     driver: str = "deterministic",
     params: dict | None = None,
     allow_host_exec: bool = False,
+    allow_decode_script: bool = False,
+    skip_capabilities: bool = False,
 ) -> dict:
     """Internal harness: op=drivers, op=run (sample or ws_path), op=transcript (ws_path)."""
     rt = runtime()
@@ -236,17 +240,14 @@ def xa_harness(
     if op == "transcript":
         if not ws_path:
             raise XaError("ws_path is required for transcript", code="bad-param")
+        from .harness_archive import resolve_session_dir
+
         ws = _ws(ws_path)
-        session_id = p.get("session_id") or (
-            ws.manifest.get("harness") or {}
-        ).get("last_session")
-        if not session_id:
-            raise XaError(
-                "no harness session recorded for this workspace",
-                code="harness.transcript",
-            )
-        rel = f"artifacts/harness/{session_id}/transcript.jsonl"
-        path = ws.artifact_path(rel, mkdir=False)
+        session_id, session_dir = resolve_session_dir(
+            ws, p.get("session_id"), error_code="harness.transcript"
+        )
+        rel = f"artifacts/harness/{session_dir.name}/transcript.jsonl"
+        path = session_dir / "transcript.jsonl"
         if not path.is_file():
             raise XaError(f"transcript not found: {rel}", code="harness.transcript")
         events = [
@@ -268,7 +269,7 @@ def xa_harness(
     if sample:
         ws = Workspace.create(
             sample,
-            p.get("root") or rt.settings.workspaces,
+            rt.settings.workspace_root_for(sample, p.get("root")),
             force=bool(p.get("force", False)),
         )
     elif ws_path:
@@ -283,6 +284,9 @@ def xa_harness(
             "baseline": p.get("baseline"),
             "verify": bool(p.get("verify", False)),
             "registry": rt.registry,
+            "skip_capabilities": bool(
+                p.get("skip_capabilities", skip_capabilities)
+            ),
         }
     elif driver == "scripted":
         steps = p.get("steps")
@@ -290,6 +294,34 @@ def xa_harness(
             loaded = json.loads(Path(str(p["steps_file"])).read_text(encoding="utf-8"))
             steps = loaded.get("steps") if isinstance(loaded, dict) else loaded
         kwargs = {"steps": steps or []}
+    elif driver == "agent":
+        kwargs = {
+            "goal": p.get("goal"),
+            "messages": p.get("messages"),
+            "resume": bool(p.get("resume", False)),
+            "mode": str(p.get("mode") or "freehand"),
+            "profile": str(p.get("profile", "auto")),
+            "baseline": p.get("baseline"),
+            "verify": bool(p.get("verify", False)),
+            "bootstrap": p.get("bootstrap"),
+            "verify_findings": p.get("verify_findings"),
+            "skip_capabilities": bool(
+                p.get("skip_capabilities", skip_capabilities)
+            ),
+            "hard_budget": bool(p.get("hard_budget", False)),
+            "auto_compact": p.get("auto_compact"),
+            "model": p.get("model"),
+            "provider": p.get("provider"),
+            "base_url": p.get("base_url"),
+            "api_key": p.get("api_key"),
+            "reasoning_effort": p.get("reasoning_effort"),
+            "max_tokens_budget": p.get("max_tokens_budget"),
+            "max_tool_calls": p.get("max_tool_calls"),
+            "max_steps": p.get("max_steps"),
+            "max_wall_sec": p.get("max_wall_sec"),
+            "registry": rt.registry,
+            "settings": rt.settings,
+        }
     else:
         kwargs = {
             key: value
@@ -297,16 +329,25 @@ def xa_harness(
             if key not in ("root", "force", "profile", "steps", "steps_file", "max_steps")
         }
     driver_obj = create_driver(driver, **kwargs)
+    session_id = p.get("session_id")
+    if bool(p.get("resume", False)) and not session_id:
+        session_id = (ws.manifest.get("harness") or {}).get("last_session")
+    if bool(p.get("resume", False)) and not session_id:
+        raise XaError(
+            "resume requires session_id or a workspace with a recorded harness session",
+            code="bad-param",
+        )
     policy = ExecutionPolicy(
         allow_host_exec=allow_host_exec,
         max_steps=int(p.get("max_steps") or rt.policy.max_steps or 40),
+        allow_decode_script=bool(allow_decode_script or p.get("allow_decode_script", False)),
     )
     return HarnessSession(
         rt,
         driver_obj,
         ws=ws,
         policy=policy,
-        session_id=p.get("session_id"),
+        session_id=session_id,
     ).run()
 
 

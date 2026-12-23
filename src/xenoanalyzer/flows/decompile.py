@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from .. import decompile
+from .. import decompile, triage
+from ..errors import ToolError, XaError
 from ..registry import (
     QueryDomainSpec,
     ReportSectionSpec,
@@ -11,10 +12,80 @@ from ..registry import (
     ToolflowPlugin,
 )
 from ..stages import STAGE_FD_ANNOTATE, STAGE_FD_OPEN
-from ..tools.mashbox import MASHBOX_OPS
+from ..tools.mashbox import MASHBOX_OPS, MashboxError
 from . import skill_path
 
 DECOMPILE_OPS = tuple(dict.fromkeys([*MASHBOX_OPS.keys(), "open", "annotate"]))
+
+
+def _capstone_for(arch: str | None, bits: int | None):
+    try:
+        import capstone
+    except ImportError:
+        return None
+    if arch in ("x86-64", "x86"):
+        mode = capstone.CS_MODE_64 if arch == "x86-64" or bits == 64 else capstone.CS_MODE_32
+        return capstone.Cs(capstone.CS_ARCH_X86, mode)
+    if arch in ("aarch64", "arm64"):
+        return capstone.Cs(capstone.CS_ARCH_ARM64, capstone.CS_MODE_ARM)
+    if arch == "arm":
+        return capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_ARM)
+    return None
+
+
+def _raw_disasm(ws, session, payload: dict) -> dict | None:
+    try:
+        addr = int(str(payload.get("address")), 0)
+        offset = int(payload.get("offset") or 0)
+        length = int(payload.get("max_bytes") or 60000)
+    except (TypeError, ValueError):
+        return None
+    addr += offset
+    length = max(1, min(length, 65536))
+    try:
+        mem = session.request("read_mem", {"address": hex(addr), "length": length})
+    except XaError:
+        return None
+    raw_hex = str((mem or {}).get("hex") or "").replace(" ", "")
+    try:
+        code = bytes.fromhex(raw_hex)
+    except ValueError:
+        return None
+    if not code:
+        return None
+    facts = triage.facts_for(ws)
+    md = _capstone_for(facts.get("arch"), facts.get("bits"))
+    if md is None:
+        return None
+    insns = list(md.disasm(code, addr))
+    lines = [
+        f"; raw disassembly at 0x{addr:x} (not in a known function; read_mem+capstone)",
+        f"; bytes_read={len(code)}",
+        "",
+    ]
+    consumed = 0
+    for insn in insns:
+        raw = " ".join(f"{b:02x}" for b in insn.bytes)
+        lines.append(
+            f"  0x{insn.address:x}  {raw:<24} {insn.mnemonic} {insn.op_str}".rstrip()
+        )
+        consumed += len(insn.bytes)
+    text = "\n".join(lines) + "\n"
+    return {
+        "address": hex(addr),
+        "start_address": hex(addr),
+        "name": None,
+        "text": text,
+        "text_bytes": len(text),
+        "offset": offset,
+        "truncated": len(code) >= length,
+        "next_address": hex(addr + consumed),
+        "next_offset": consumed,
+        "bytes_read": len(code),
+        "section": (mem or {}).get("section"),
+        "fallback": "raw_disasm",
+        "note": "address is not inside a known function; raw bytes disassembled with capstone",
+    }
 
 
 def run_open(ctx, params: dict) -> dict:
@@ -102,7 +173,31 @@ def handle_query(rt, ws, op: str, params: dict) -> dict:
                 dry_run=bool(payload.get("dry_run", False)),
             )
             return {"ok": True, "ws": str(ws.root), "op": op, "result": result}
-        result = decompile.call(session, op, payload)
+        try:
+            result = decompile.call(session, op, payload)
+        except MashboxError as exc:
+            if op == "disasm" and exc.code == "not-found" and payload.get("address"):
+                raw = _raw_disasm(ws, session, payload)
+                if raw is not None:
+                    return {
+                        "ok": True,
+                        "ws": str(ws.root),
+                        "op": op,
+                        "fallback": "raw_disasm",
+                        "result": raw,
+                    }
+            if op == "decompile" and exc.code == "not-found":
+                raise XaError(
+                    f"{exc}; address is not a known function; use decompile_query op=disasm "
+                    "address=<addr> for raw disassembly",
+                    code="not-found",
+                ) from exc
+            raise
+    except ToolError:
+        rt.sessions.drop_workspace(ws.root)
+        raise
+    except XaError:
+        raise
     except Exception:
         rt.sessions.drop_workspace(ws.root)
         raise

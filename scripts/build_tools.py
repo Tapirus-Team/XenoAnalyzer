@@ -116,6 +116,12 @@ def x86rc_sources() -> list[str]:
     return sorted(sources)
 
 
+def build_xa_harness() -> None:
+    work = ROOT / "tools" / "xa-harness"
+    run(["cargo", "build", "--release"], work)
+    copy_tool(work / "target" / "release" / f"xa-harness{EXE}", f"xa-harness{EXE}")
+
+
 def build_xa_emu() -> None:
     work = ROOT / "tools" / "xa-emu"
     try:
@@ -262,6 +268,7 @@ def install_tvm_venv() -> None:
 CHECKS = (
     ("mashbox-decomp", True, ["--version"]),
     ("xa-emu", True, ["--version"]),
+    ("xa-harness", False, ["--version"]),
     ("rust_ASC", False, ["--help"]),
     ("vmp-unpack", False, None),
     ("unthemidator", False, ["--help"]),
@@ -309,6 +316,7 @@ REBUILD = False
 STEPS = (
     ("mashbox-decomp", True, lambda: build_mashbox()),
     ("xa-emu", True, lambda: build_xa_emu()),
+    ("xa-harness", False, lambda: build_xa_harness()),
     ("yara-x", True, lambda: install_yara_x()),
     ("rust_ASC", False, lambda: build_rust_asc()),
     ("vmp-unpack", False, lambda: build_vmp_unpack()),

@@ -96,7 +96,7 @@ uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa install tools --c
 uvx --from git+https://github.com/Tapirus-Team/XenoAnalyzer xa doctor --json
 ```
 
-The tools installer downloads the bundle from GitHub Releases, verifies its pinned SHA-256, and copies the binaries and catalogs into `~/.xenoanalyzer/bin`. The same bundle carries the `tvm-recover` source; the installer copies it to `~/.xenoanalyzer/3rdparty/tvm-recover` and uses `uv` to create `~/.xenoanalyzer/.venvs/tvm` with Python 3.13, capstone, llvmlite, and z3-solver. No checkout is required. For an offline install, build the tools with `python scripts/bootstrap.py` and pass `--from <checkout>`; for a mirror, pass `--url <zip> --sha256 <digest>`. Installed tools and workspaces live under `~/.xenoanalyzer` by default; `XA_HOME` overrides it. Missing tools are reported by `xa doctor` and analysis stages record `NOT_RUN`. The PyPI distribution is `xenoanalyzer`; use `uvx --from xenoanalyzer xa` (or `uvx xenoanalyzer`) after release.
+The tools installer downloads the bundle from GitHub Releases, verifies its pinned SHA-256, and copies the binaries and catalogs into `~/.xenoanalyzer/bin`. The same bundle carries the `tvm-recover` source; the installer copies it to `~/.xenoanalyzer/3rdparty/tvm-recover` and uses `uv` to create `~/.xenoanalyzer/.venvs/tvm` with Python 3.13, capstone, llvmlite, and z3-solver. No checkout is required. For an offline install, build the tools with `python scripts/bootstrap.py` and pass `--from <checkout>`; for a mirror, pass `--url <zip> --sha256 <digest>`. Installed tools live under `~/.xenoanalyzer` by default; `XA_HOME` overrides it. Each workspace is created next to its sample (`<sample-dir>/<stem>-<sha256[:8]>/`) unless `XA_WORKSPACES`/`workspaces`/`--ws-root` overrides the root. Missing tools are reported by `xa doctor` and analysis stages record `NOT_RUN`. The PyPI distribution is `xenoanalyzer`; use `uvx --from xenoanalyzer xa` (or `uvx xenoanalyzer`) after release.
 
 ## Commands
 
@@ -133,7 +133,7 @@ Path resolution order is environment variable > `config/xenoanalyzer.toml` > aut
 | Variable | Effect |
 |---|---|
 | `XA_HOME` | data root (checkout root; installed default: `~/.xenoanalyzer`) |
-| `XA_WORKSPACES` | workspace root |
+| `XA_WORKSPACES` | workspace root override (default: each sample's directory) |
 | `XA_MASHBOX_DECOMP` / `XA_RUST_ASC` / `XA_VMP_UNPACK` / `XA_UNTHEMIDATOR` / `XA_EMU` | override the corresponding tool path |
 | `XA_ALLOW_HOST_EXEC=1` | equivalent to `--allow-host-exec` (runs patched images in `devirt verify`) |
 | `XA_SAMPLE_VMP` / `XA_SAMPLE_THEMIDA` / `XA_SAMPLE_TVM` / `XA_SAMPLE_APK` | sample gating for integration tests; missing means `SKIPPED ... NOT_RUN` |

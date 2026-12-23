@@ -36,14 +36,21 @@ class Workspace:
 
     # -- lifecycle -------------------------------------------------------
     @classmethod
-    def create(cls, sample: str | Path, root: str | Path, force: bool = False) -> "Workspace":
+    def create(
+        cls,
+        sample: str | Path,
+        root: str | Path | None = None,
+        force: bool = False,
+    ) -> "Workspace":
         src = Path(sample).expanduser()
         if not src.is_file():
             raise XaError(f"sample is not a file: {sample}", code="sample.missing")
         src = src.resolve()
         sha = sha256_file(src)
         stem = safe_name(src.stem)
-        root_p = Path(root).expanduser().resolve()
+        root_p = (
+            Path(root).expanduser().resolve() if root else src.parent
+        )
         root_p.mkdir(parents=True, exist_ok=True)
         target = root_p / f"{stem}-{sha[:8]}"
 

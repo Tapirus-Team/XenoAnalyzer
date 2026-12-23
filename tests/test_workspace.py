@@ -44,6 +44,27 @@ def test_create_reuses_same_workspace(tmp_path):
     assert len(list((tmp_path / "ws").iterdir())) == 1
 
 
+def test_default_workspace_root_is_sample_directory(tmp_path, monkeypatch):
+    monkeypatch.setenv("XA_HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("XA_WORKSPACES", raising=False)
+    sample_dir = tmp_path / "samples"
+    sample_dir.mkdir()
+    sample = make_sample(sample_dir)
+
+    from xenoanalyzer.config import Settings
+
+    settings = Settings.load()
+    assert settings.workspace_root_for(sample) == sample_dir.resolve()
+    ws = Workspace.create(sample)
+    assert ws.root.parent == sample_dir.resolve()
+    assert (ws.root / "sample").is_dir()
+
+    monkeypatch.setenv("XA_WORKSPACES", str(tmp_path / "custom"))
+    explicit = Settings.load()
+    assert explicit.workspace_root_for(sample) == tmp_path / "custom"
+    assert explicit.workspace_root_for(sample, tmp_path / "override") == tmp_path / "override"
+
+
 def squat_workspace(root, sample, sha="0" * 64):
     """Create a directory occupying the workspace name for a different hash."""
     from xenoanalyzer.util import safe_name

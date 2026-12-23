@@ -110,4 +110,41 @@ def parse_output(out_json: str | Path) -> dict[str, Any]:
     }
 
 
-__all__ = ["ARTIFACT_REL", "DEFAULT_TIMEOUT", "SUPPORTED_FORMATS", "build_argv", "parse_output", "run"]
+def classify_failure(output: str, exit_code: int) -> tuple[str, str]:
+    del exit_code
+    text = (output or "").lower()
+    if (
+        "smdaerror" in text
+        or "invalid utf8" in text
+        or "packed binary" in text
+        or "malformed" in text
+    ):
+        return (
+            "packed_or_malformed_pe",
+            "capa/SMDA could not parse the PE layout (often packed or obfuscated). "
+            "Unpack first or inspect strings/decompile directly; pass --skip-capabilities to skip.",
+        )
+    if "timed out" in text or "timeout" in text:
+        return (
+            "timeout",
+            "capa timed out; retry with --param timeout=<sec> or pass --skip-capabilities.",
+        )
+    if "rule" in text and any(
+        token in text for token in ("parse", "syntax", "yaml", "directory")
+    ):
+        return ("rules_error", "Check XA_CAPA_RULES directory and rule syntax.")
+    return (
+        "tool_error",
+        "Inspect logs/capabilities.log; pass --skip-capabilities to bypass.",
+    )
+
+
+__all__ = [
+    "ARTIFACT_REL",
+    "DEFAULT_TIMEOUT",
+    "SUPPORTED_FORMATS",
+    "build_argv",
+    "classify_failure",
+    "parse_output",
+    "run",
+]

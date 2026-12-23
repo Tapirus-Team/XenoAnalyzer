@@ -52,6 +52,14 @@ TOOL_SPEC_DEFAULTS: dict[str, dict[str, Any]] = {
             "tools/xa-emu/target/release/xa-emu{exe}",
         ),
     },
+    "xa-harness": {
+        "config_key": "xa_harness",
+        "env_vars": ("XA_HARNESS",),
+        "auto_paths": (
+            "bin/xa-harness{exe}",
+            "tools/xa-harness/target/release/xa-harness{exe}",
+        ),
+    },
     "tvm-python": {
         "config_key": "tvm_python",
         "env_vars": ("XA_TVM_PYTHON",),
@@ -141,6 +149,16 @@ class Settings:
     tool_paths: dict[str, Path | None] = field(
         default_factory=dict, repr=False, compare=False
     )
+    workspaces_explicit: bool = True
+
+    def workspace_root_for(
+        self, sample: str | Path, override: str | Path | None = None
+    ) -> Path:
+        if override:
+            return Path(override).expanduser()
+        if self.workspaces_explicit:
+            return self.workspaces
+        return Path(sample).expanduser().resolve().parent
 
     @classmethod
     def load(cls) -> "Settings":
@@ -157,9 +175,10 @@ class Settings:
         if installed and home is None:
             repo.mkdir(parents=True, exist_ok=True)
 
-        workspaces = _path(
+        explicit_workspaces = _path(
             os.environ.get("XA_WORKSPACES") or toml.get("workspaces")
-        ) or (repo / "workspaces")
+        )
+        workspaces = explicit_workspaces or (repo / "workspaces")
 
         return cls(
             repo=repo,
@@ -179,6 +198,7 @@ class Settings:
                 DEFAULT_DEVIRT_VERIFY_TIMEOUT,
             ),
             raw_toml=toml,
+            workspaces_explicit=explicit_workspaces is not None,
         )
 
     # -- generic resolution ----------------------------------------------
@@ -277,6 +297,10 @@ class Settings:
     @property
     def xa_emu(self) -> Path | None:
         return self._resolve_named_tool("xa-emu")
+
+    @property
+    def xa_harness(self) -> Path | None:
+        return self._resolve_named_tool("xa-harness")
 
     @property
     def tvm_root(self) -> Path | None:

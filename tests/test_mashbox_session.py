@@ -10,6 +10,7 @@ from conftest import FakeToolchain, pe_gnu_marker
 
 from xenoanalyzer import decompile
 from xenoanalyzer.errors import GateError, ToolError, XaError
+from xenoanalyzer.flows import decompile as decompile_flow
 from xenoanalyzer.registry import Registry
 from xenoanalyzer.tools import mashbox
 from xenoanalyzer.tools.mashbox import MashboxError, MashboxSession
@@ -117,6 +118,126 @@ def test_unknown_parameter_is_rejected(fake_session):
     with pytest.raises(XaError) as exc:
         fake_session.request("info", {"nope": 1})
     assert exc.value.code == "bad-param"
+
+
+def test_common_param_aliases_are_normalized(fake_session, monkeypatch):
+    calls = []
+
+    def fake_send(op, params, timeout=None):
+        calls.append((op, params))
+        return {"ok": True}
+
+    monkeypatch.setattr(fake_session, "_send", fake_send)
+    fake_session.request("disasm", {"va": "0x7ff791771464", "count": "32", "rows": 99})
+    fake_session.request("read_mem", {"addr": "0x2000", "size": "16"})
+    fake_session.request(
+        "decompile", {"address": "0x3000", "length": 64, "offset": "10"}
+    )
+    fake_session.request(
+        "disasm",
+        {"address": "0x1", "va": "0x2", "max_bytes": 5, "length": 6},
+    )
+    assert calls == [
+        ("disasm", {"address": "0x7ff791771464", "max_bytes": 32}),
+        ("read_mem", {"address": "0x2000", "length": 16}),
+        ("decompile", {"address": "0x3000", "max_bytes": 64, "offset": 10}),
+        ("disasm", {"address": "0x1", "max_bytes": 5}),
+    ]
+
+
+def test_missing_target_and_unknown_alias_are_rejected(fake_session):
+    with pytest.raises(XaError) as exc:
+        fake_session.request("disasm", {})
+    assert exc.value.code == "bad-param"
+    assert "requires address or function" in str(exc.value)
+    with pytest.raises(XaError) as exc:
+        fake_session.request("disasm", {"address": "0x1000", "bogus": 1})
+    assert exc.value.code == "bad-param"
+    assert "bogus" in str(exc.value)
+
+
+def test_decompile_flow_keeps_session_on_bad_param(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    dropped = []
+
+    class Sessions:
+        def acquire(self, ws, backend, opener):
+            return object()
+
+        def drop_workspace(self, root):
+            dropped.append(root)
+
+    class RT:
+        toolchain = None
+        registry = None
+        sessions = Sessions()
+
+    monkeypatch.setattr(
+        decompile_flow.decompile,
+        "call",
+        lambda *args, **kwargs: (_ for _ in ()).throw(XaError("bad", code="bad-param")),
+    )
+    with pytest.raises(XaError):
+        decompile_flow.handle_query(RT(), SimpleNamespace(root=tmp_path), "disasm", {})
+    assert dropped == []
+
+
+def test_raw_disasm_fallback_for_non_function_address(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    class Session:
+        requests = []
+
+        def request(self, op, params=None, timeout=None):
+            self.requests.append((op, params))
+            if op == "read_mem":
+                return {
+                    "address": "0x1000",
+                    "section": ".text",
+                    "bytes_read": 8,
+                    "hex": "8b f8 48 85 c0 74 0a",
+                }
+            raise AssertionError(f"unexpected request: {op}")
+
+    class Sessions:
+        def __init__(self):
+            self.session = Session()
+
+        def acquire(self, ws, backend, opener):
+            return self.session
+
+        def drop_workspace(self, root):
+            self.dropped = True
+
+    class RT:
+        toolchain = None
+        registry = None
+        sessions = Sessions()
+
+    monkeypatch.setattr(
+        decompile_flow.decompile,
+        "call",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            MashboxError("no function starts at or contains 0x1000", code="not-found")
+        ),
+    )
+    monkeypatch.setattr(
+        decompile_flow.triage, "facts_for", lambda ws: {"arch": "x86-64", "bits": 64}
+    )
+    rt = RT()
+    ws = SimpleNamespace(root=tmp_path)
+    result = decompile_flow.handle_query(rt, ws, "disasm", {"address": "0x1000", "max_bytes": 8})
+    assert result["ok"] is True
+    assert result["fallback"] == "raw_disasm"
+    assert rt.sessions.session.requests == [("read_mem", {"address": "0x1000", "length": 8})]
+    text = result["result"]["text"]
+    assert "raw disassembly at 0x1000" in text
+    assert "mov" in text and "test rax, rax" in text
+
+    with pytest.raises(XaError) as exc:
+        decompile_flow.handle_query(rt, ws, "decompile", {"address": "0x1000"})
+    assert "op=disasm" in str(exc.value)
 
 
 def test_error_response_becomes_mashbox_error(fake_session):

@@ -25,6 +25,24 @@ def _repo_with_skill(tmp_path: Path, declared: str = "xenoanalyzer") -> Path:
     return repo
 
 
+def _repo_with_tern_plugin(tmp_path: Path) -> Path:
+    repo = tmp_path / "repo"
+    plugin = repo / "tern-plugin"
+    plugin.mkdir(parents=True)
+    (plugin / "plugin.toml").write_text(
+        "schema = 1\n"
+        'id = "xenoanalyzer-harness"\n'
+        'name = "XenoAnalyzer Harness"\n'
+        'version = "0.1.0"\n'
+        'host = "host.luau"\n'
+        'window = "window.luau"\n',
+        encoding="utf-8",
+    )
+    (plugin / "host.luau").write_text("-- host\n", encoding="utf-8")
+    (plugin / "window.luau").write_text("-- window\n", encoding="utf-8")
+    return repo
+
+
 def test_mcp_merge_preserves_other_servers(tmp_path):
     repo = tmp_path / "repo"
     python = tmp_path / "python.exe"
@@ -398,6 +416,95 @@ def test_cli_install_mcp_dry_run(tmp_path, capsys):
     assert payload["dry_run"] is True
     assert payload["entry"]["args"] == ["-m", "xenoanalyzer.mcp_server"]
     assert not path.exists()
+
+
+def test_install_tern_plugin_copies_and_force(tmp_path):
+    repo = _repo_with_tern_plugin(tmp_path)
+    target = tmp_path / "tern-plugins"
+
+    result = install.install_tern_plugin(repo, target)
+
+    assert result["ok"] is True
+    assert result["plugin_id"] == "xenoanalyzer-harness"
+    assert (target / "xenoanalyzer-harness" / "plugin.toml").is_file()
+    assert (target / "xenoanalyzer-harness" / "window.luau").is_file()
+    assert result["installed"][0]["action"] == "installed"
+    with pytest.raises(XaError):
+        install.install_tern_plugin(repo, target)
+    assert install.install_tern_plugin(repo, target, force=True)["ok"] is True
+
+
+def test_install_tern_plugin_check_reports_installed_and_linked(tmp_path):
+    repo = _repo_with_tern_plugin(tmp_path)
+    target = tmp_path / "tern-plugins"
+    assert install.install_tern_plugin(repo, target, check=True)["installed"] is False
+
+    install.install_tern_plugin(repo, target)
+    checked = install.install_tern_plugin(repo, target, check=True)
+    assert checked["ok"] is True
+    assert checked["installed"] is True
+    assert checked["linked"] is False
+
+    linked_target = tmp_path / "linked-plugins"
+    linked_target.mkdir()
+    (linked_target / "xenoanalyzer-harness.path").write_text(
+        str(repo / "tern-plugin"), encoding="utf-8"
+    )
+    linked = install.install_tern_plugin(repo, linked_target, check=True)
+    assert linked["installed"] is True
+    assert linked["linked"] is True
+    assert linked["link_target"] == str(repo / "tern-plugin")
+
+
+def test_install_tern_plugin_dry_run_creates_nothing(tmp_path):
+    repo = _repo_with_tern_plugin(tmp_path)
+    target = tmp_path / "tern-plugins"
+
+    result = install.install_tern_plugin(repo, target, dry_run=True)
+
+    assert result["ok"] is True
+    assert result["action"] == "would-install"
+    assert not target.exists()
+
+
+def test_cli_install_tern_dry_run(tmp_path, capsys, monkeypatch):
+    from xenoanalyzer.cli import main
+
+    repo = _repo_with_tern_plugin(tmp_path)
+    target = tmp_path / "tern-plugins"
+    monkeypatch.setenv("XA_HOME", str(repo))
+    code = main(["install", "tern", "--path", str(target), "--dry-run", "--json"])
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["dry_run"] is True
+    assert payload["plugin_id"] == "xenoanalyzer-harness"
+    assert not target.exists()
+
+
+def test_install_tern_plugin_uses_bundled_data_when_repo_has_none(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    prefix = tmp_path / "prefix"
+    bundled = prefix / "share" / "xenoanalyzer" / "tern-plugin"
+    bundled.mkdir(parents=True)
+    (bundled / "plugin.toml").write_text(
+        "schema = 1\n"
+        'id = "xenoanalyzer-harness"\n'
+        'name = "XenoAnalyzer Harness"\n'
+        'version = "0.1.0"\n'
+        'host = "host.luau"\n'
+        'window = "window.luau"\n',
+        encoding="utf-8",
+    )
+    (bundled / "host.luau").write_text("-- host\n", encoding="utf-8")
+    (bundled / "window.luau").write_text("-- window\n", encoding="utf-8")
+    monkeypatch.setattr(install.sysconfig, "get_path", lambda name: str(prefix))
+
+    target = tmp_path / "tern-plugins"
+    result = install.install_tern_plugin(repo, target)
+
+    assert result["ok"] is True
+    assert (target / "xenoanalyzer-harness" / "plugin.toml").is_file()
 
 
 def test_cli_install_mcp_python_override(tmp_path, capsys):

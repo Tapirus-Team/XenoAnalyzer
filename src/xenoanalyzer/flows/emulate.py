@@ -170,6 +170,20 @@ def render_emulation(ws, stages: dict[str, dict], registry) -> list[str]:
     add(f"- {record.get('summary')}")
     if data.get("stop_reason"):
         add(f"- stop reason: {data['stop_reason']}, steps {data.get('steps')}")
+    diagnosis = data.get("diagnosis")
+    if isinstance(diagnosis, dict):
+        add(
+            f"- diagnosis: {diagnosis.get('failure_kind')} — {diagnosis.get('next_hint')}"
+        )
+        candidates = diagnosis.get("candidate_entries") or []
+        if candidates:
+            add(
+                "- candidate entries: "
+                + ", ".join(
+                    f"{item.get('va')} ({item.get('name') or 'candidate'})"
+                    for item in candidates[:5]
+                )
+            )
     if data.get("non_deterministic"):
         add("- cpuid/rdtsc were emulated deterministically (non_deterministic)")
     add("- imports are synthetic stubs, not real WinAPI behaviour")

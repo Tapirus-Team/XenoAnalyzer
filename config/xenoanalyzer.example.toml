@@ -3,16 +3,17 @@
 
 # XA_HOME
 repo = "D:/OpenSources/XenoAnalyzer"
-# XA_WORKSPACES
-workspaces = "D:/OpenSources/XenoAnalyzer/workspaces"
+# XA_WORKSPACES（省略时每个样本的 workspace 建在样本所在目录）
+# workspaces = "D:/OpenSources/XenoAnalyzer/workspaces"
 
-# XA_MASHBOX_DECOMP / XA_RUST_ASC / XA_VMP_UNPACK / XA_UNTHEMIDATOR / XA_EMU
+# XA_MASHBOX_DECOMP / XA_RUST_ASC / XA_VMP_UNPACK / XA_UNTHEMIDATOR / XA_EMU / XA_HARNESS
 # 留空表示自动发现：bin/ 优先，其次 3rdparty 的构建产物。
 # mashbox_decomp = ""
 # rust_asc = ""
 # vmp_unpack = ""
 # unthemidator = ""
 # xa_emu = ""
+# xa_harness = ""
 
 # 可选新工具流（缺失时对应 stage 记 NOT_RUN）
 # XA_CAPA / XA_CAPA_RULES / XA_CAPA_SIGS
@@ -33,6 +34,32 @@ workspaces = "D:/OpenSources/XenoAnalyzer/workspaces"
 timeout_sec = 300
 unpack_timeout_sec = 900
 devirt_verify_timeout_sec = 1800
+
+# LLM agent harness (xa-harness) 配置示例（全部可选）。
+# 优先级：CLI flags > XA_LLM_ROLE_<ROLE>_* > XA_LLM_* > [llm.roles.<role>] > [llm] > 默认值。
+# 环境变量：XA_LLM_PROVIDER / XA_LLM_MODEL / XA_LLM_BASE_URL / XA_LLM_API_KEY /
+#   XA_LLM_REASONING_EFFORT / XA_LLM_TIMEOUT_SEC / XA_LLM_MAX_TOKENS / XA_LLM_TEMPERATURE
+# 角色覆盖：XA_LLM_ROLE_ORCHESTRATOR_MODEL / XA_LLM_ROLE_VERIFIER_MODEL 等。
+# 本地端点（localhost / 127.0.0.1 / [::1]）允许空 api_key（Ollama/vLLM/LM Studio）。
+# reasoning_effort 仅在显式非空时下发；Anthropic 映射 low=1024 / medium=4096 / high=8192 / xhigh=16384。
+# [llm]
+# provider = "openai"          # openai | anthropic
+# model = "gpt-4.1"
+# base_url = ""                # 留空用 provider 默认端点
+# api_key = ""                 # 远端必填；也可用 OPENAI_API_KEY / ANTHROPIC_API_KEY
+# timeout_sec = 120
+# max_tokens = 4096
+# temperature = 0.0
+# reasoning_effort = ""
+#
+# [llm.roles.orchestrator]
+# model = "gpt-4.1"
+#
+# [llm.roles.verifier]
+# model = "gpt-4.1"
+#
+# [llm.roles.compactor]
+# model = "gpt-4.1-mini"
 
 # 新 CLI 工具声明（也可覆盖内置工具的 path/probe_args）
 # [tools.my-linter]

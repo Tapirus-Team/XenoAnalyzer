@@ -1,0 +1,8 @@
+schema = 1
+id = "xenoanalyzer-harness"
+name = "XenoAnalyzer Harness"
+version = "0.1.0"
+description = "Open the XenoAnalyzer Harness UI in Tern and pick a workspace."
+icon = "terminal"
+host = "host.luau"
+window = "window.luau"

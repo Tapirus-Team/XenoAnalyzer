@@ -124,6 +124,71 @@ class MashboxError(XaError):
         self.candidates = candidates
 
 
+_ALIAS_GROUPS: dict[str, tuple[str, ...]] = {
+    "address": ("addr", "va", "rva", "function_address", "target"),
+    "function": ("func", "function_name"),
+    "max_bytes": (
+        "size",
+        "length",
+        "count",
+        "rows",
+        "n",
+        "bytes",
+        "maxBytes",
+        "max_byte",
+        "limit",
+    ),
+    "length": ("size", "len", "count", "n", "bytes", "max_bytes"),
+    "limit": ("max_results",),
+    "offset": ("start_offset",),
+}
+
+_NUMERIC_PARAMS = {
+    "max_bytes",
+    "length",
+    "offset",
+    "limit",
+    "depth",
+    "max_functions",
+    "max_depth",
+    "max_paths",
+    "min",
+    "max",
+}
+
+
+def _normalize_params(op: str, params: dict, allowed: tuple[str, ...]) -> dict:
+    """Accept common caller aliases while keeping the wire contract canonical."""
+    payload = dict(params or {})
+    for key, aliases in _ALIAS_GROUPS.items():
+        if key not in allowed:
+            continue
+        if key in payload:
+            for alias in aliases:
+                payload.pop(alias, None)
+            continue
+        for alias in aliases:
+            if alias in payload:
+                payload[key] = payload.pop(alias)
+                for other in aliases:
+                    payload.pop(other, None)
+                break
+    for key in list(payload):
+        if key not in _NUMERIC_PARAMS or not isinstance(payload[key], str):
+            continue
+        raw = payload[key].strip()
+        try:
+            payload[key] = int(raw, 0)
+        except ValueError:
+            raise XaError(
+                f"op {op} param {key} must be an integer, got {payload[key]!r}",
+                code="bad-param",
+            ) from None
+    if "address" in payload and isinstance(payload["address"], int):
+        payload["address"] = hex(payload["address"])
+    return payload
+
+
 class MashboxSession:
     """One ``mashbox-decomp serve`` process. Requests are answered in order."""
 
@@ -253,10 +318,25 @@ class MashboxSession:
         if op not in self.allowed_ops:
             raise XaError(f"unknown mashbox-decomp op: {op}", code="bad-param")
         allowed = self.allowed_ops[op]
-        payload = dict(params or {})
+        payload = _normalize_params(op, params or {}, allowed)
         unknown = sorted(set(payload) - set(allowed))
         if unknown:
-            raise XaError(f"op {op} does not take {unknown}", code="bad-param")
+            raise XaError(
+                f"op {op} does not take {unknown}; accepted params: {sorted(allowed)}",
+                code="bad-param",
+            )
+        if op in ("disasm", "decompile") and not any(
+            payload.get(key) for key in ("address", "function", "addresses")
+        ):
+            raise XaError(
+                f"op {op} requires address or function; accepted params: {sorted(allowed)}",
+                code="bad-param",
+            )
+        if op == "read_mem" and not payload.get("address"):
+            raise XaError(
+                "op read_mem requires address; accepted params: ['address', 'format', 'length']",
+                code="bad-param",
+            )
         if self.workspace_root is not None:
             for key in _SANDBOX_KEYS.get(op, ()):
                 value = payload.get(key)

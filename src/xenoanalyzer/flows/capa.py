@@ -39,6 +39,13 @@ def _count(value) -> int:
 
 
 def run_capabilities(ctx, params: dict) -> dict:
+    if bool(params.get("skip")):
+        raise GateError(
+            "capa.skipped",
+            "skipped by --skip-capabilities",
+            result="not_run",
+            code="capa.skipped",
+        )
     started = time.monotonic()
     ws = ctx.ws
     facts = triage.facts_for(ws)
@@ -96,17 +103,18 @@ def run_capabilities(ctx, params: dict) -> dict:
     )
     normalized = None
     error_message = None
+    output = "\n".join(
+        part
+        for part in ((run.stdout or "").strip(), (run.stderr or "").strip())
+        if part
+    )
     if run.exit_code != 0:
-        text = "\n".join((run.stdout or "").splitlines()[-10:])
-        if run.stderr:
-            text = (text + "\n" + "\n".join(run.stderr.splitlines()[-10:])).strip()
-        error_message = f"capa exited {run.exit_code}: {text}".strip()
+        error_message = f"capa exited {run.exit_code}: {output}".strip()
     else:
         try:
             normalized = capa_tool.parse_output(out_json)
         except XaError as exc:
-            tail = (run.stdout or "").strip()
-            detail = tail.splitlines()[-1] if tail else exc.message
+            detail = "\n".join(part for part in (output, exc.message) if part)
             error_message = f"capa produced no usable JSON: {detail}"
     ok = normalized is not None
     artifacts = [capa_tool.ARTIFACT_REL] if out_json.is_file() else []
@@ -131,6 +139,17 @@ def run_capabilities(ctx, params: dict) -> dict:
     else:
         summary = f"capa failed: {error_message}"
         detail = error_message or "capa failed"
+    failure_kind = None
+    next_hint = None
+    if not ok:
+        failure_kind, next_hint = capa_tool.classify_failure(detail, run.exit_code)
+        data["failure_kind"] = failure_kind
+        data["next_hint"] = next_hint
+    error = None
+    if not ok:
+        error = {"message": error_message or "capa failed", "code": "capa.failed"}
+        error["failure_kind"] = failure_kind
+        error["next_hint"] = next_hint
     ws.record_stage(
         {
             "id": STAGE_CAPABILITIES,
@@ -146,18 +165,20 @@ def run_capabilities(ctx, params: dict) -> dict:
                 "result": "pass" if ok else "fail",
                 "detail": detail,
             },
-            "error": None
-            if ok
-            else {"message": error_message or "capa failed", "code": "capa.failed"},
+            "error": error,
             "data": data,
         }
     )
-    return {
+    result = {
         "ok": ok,
         "status": "ok" if ok else "failed",
         "summary": summary,
         "artifact": capa_tool.ARTIFACT_REL if out_json.is_file() else None,
     }
+    if failure_kind is not None:
+        result["failure_kind"] = failure_kind
+        result["next_hint"] = next_hint
+    return result
 
 
 def _pairs(value) -> list[tuple[str, str]]:
@@ -224,11 +245,17 @@ def render_capabilities(ws, stages: dict[str, dict], registry) -> list[str]:
     if record is None:
         return ["NOT_RUN (not attempted)", ""]
     if record.get("status") != "ok":
-        return [
+        failed = [
             f"- capabilities: {record['status']} ({report_mod._gate(record)})",
             f"  - {record.get('summary')}",
-            "",
         ]
+        data = record.get("data") if isinstance(record.get("data"), dict) else {}
+        if data.get("failure_kind"):
+            failed.append(f"  - failure_kind: {data['failure_kind']}")
+        if data.get("next_hint"):
+            failed.append(f"  - next_hint: {data['next_hint']}")
+        failed.append("")
+        return failed
     data = report_mod._json_artifact(ws, capa_tool.ARTIFACT_REL) or {}
     lines: list[str] = []
     add = lines.append

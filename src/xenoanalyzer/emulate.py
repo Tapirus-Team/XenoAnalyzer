@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import shutil
 import time
 from datetime import datetime
 from pathlib import Path
 
-from . import __version__
+from . import __version__, triage
 from .errors import GateError, ToolError, XaError
 from .stages import STAGE_EMU
 from .toolchain import Settings, Toolchain
@@ -180,6 +181,7 @@ def run(
         engine=engine_used,
         fallback_from=fallback_from,
         record=record,
+        start=params.get("start"),
     )
 
 
@@ -340,6 +342,170 @@ def _candidate_artifacts(
     return artifacts
 
 
+def _parse_hex_addr(value) -> int | None:
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        return int(text, 0)
+    except ValueError:
+        pass
+    match = re.search(r"0x[0-9a-fA-F]+", text)
+    if match:
+        try:
+            return int(match.group(0), 16)
+        except ValueError:
+            return None
+    match = re.search(r"\b[0-9a-fA-F]{6,16}\b", text)
+    if match:
+        try:
+            return int(match.group(0), 16)
+        except ValueError:
+            return None
+    return None
+
+
+def _int_value(value) -> int | None:
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    try:
+        return int(str(value), 0)
+    except ValueError:
+        return None
+
+
+def _diagnose_failure(
+    ws: Workspace, payload: dict, *, mode: str, start: int | None
+) -> dict | None:
+    if mode != "pe" or payload.get("stop_reason") != "error":
+        return None
+    steps = int(payload.get("steps") or 0)
+    error = payload.get("error") if isinstance(payload.get("error"), dict) else {}
+    err_msg = str(error.get("message") or "")
+    fault_addr = _parse_hex_addr(error.get("address"))
+    if fault_addr is None:
+        fault_addr = _parse_hex_addr(err_msg)
+    try:
+        facts = triage.facts_for(ws)
+    except Exception:  # noqa: BLE001 - diagnosis must not break recording
+        facts = {}
+    bits = facts.get("bits") or payload.get("bits")
+    effective_start = (
+        int(start)
+        if start is not None
+        else _parse_hex_addr(facts.get("entry_point") or facts.get("entry"))
+    )
+    functions: list[dict] = []
+    inventory_path = ws.artifact_path(
+        "artifacts/decompile/inventory.json", mkdir=False
+    )
+    if inventory_path.is_file():
+        try:
+            loaded = json.loads(inventory_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            loaded = {}
+        raw_functions = loaded.get("functions") if isinstance(loaded, dict) else None
+        if isinstance(raw_functions, list):
+            functions = [item for item in raw_functions if isinstance(item, dict)]
+    parsed_functions: list[dict] = []
+    for item in functions:
+        va = _parse_hex_addr(item.get("va") or item.get("address"))
+        if va is None:
+            continue
+        size = _int_value(item.get("size")) or 0
+        parsed_functions.append(
+            {"va": va, "name": str(item.get("name") or ""), "size": size}
+        )
+    entry_in_function_table: bool | None = None
+    if effective_start is not None:
+        entry_in_function_table = any(
+            item["va"] == effective_start for item in parsed_functions
+        )
+    candidate_pool = [item for item in parsed_functions if item["size"] >= 32]
+
+    def candidate_key(item: dict) -> tuple:
+        preferred = (
+            0
+            if re.search(
+                r"main|winmain|dllmain|entry|start", item["name"], re.IGNORECASE
+            )
+            else 1
+        )
+        distance = (
+            abs(item["va"] - effective_start)
+            if effective_start is not None
+            else item["va"]
+        )
+        return (preferred, distance, item["va"], item["name"].lower())
+
+    candidate_pool.sort(key=candidate_key)
+    candidate_entries = [
+        {"va": hex(item["va"]), "name": item["name"], "size": item["size"]}
+        for item in candidate_pool[:5]
+    ]
+    unmapped_near_null = False
+    if fault_addr is not None:
+        if bits == 32:
+            unmapped_near_null = fault_addr < 0x10000 or fault_addr >= 0xFFFF0000
+        else:
+            unmapped_near_null = (
+                fault_addr < 0x10000 or fault_addr >= 0xFFFFFFFFFFFF0000
+            )
+    err_lower = err_msg.lower()
+    if steps <= 32 and (unmapped_near_null or entry_in_function_table is False):
+        failure_kind = "abnormal_entry_or_missing_context"
+    elif "unmapped" in err_lower:
+        failure_kind = "unmapped_memory_access"
+    else:
+        failure_kind = "runtime_error"
+    start_text = hex(effective_start) if effective_start is not None else "unknown"
+    hint_parts = [
+        f"stopped after {steps} step(s) with {err_msg or 'error'} (start={start_text})."
+    ]
+    if failure_kind == "abnormal_entry_or_missing_context":
+        if candidate_entries:
+            best = candidate_entries[0]
+            hint_parts.append(
+                f"Entry looks abnormal or lacks context; use `decompile_query op=disasm address={start_text}` and retry with start={best['va']} ({best['name'] or 'candidate'}) or seed regs/stack."
+            )
+        else:
+            hint_parts.append(
+                f"Inspect `decompile_query op=disasm address={start_text}` and seed regs/start to a valid function entry."
+            )
+    elif failure_kind == "unmapped_memory_access":
+        hint_parts.append(
+            f"Verify mapped memory around {start_text}; inspect with `decompile_query op=disasm address={start_text}` and seed regs/start or arguments."
+        )
+    else:
+        hint_parts.append(
+            f"Inspect `decompile_query op=disasm address={start_text}` and seed regs/start before retrying."
+        )
+    if candidate_entries:
+        hint_parts.append(
+            "candidate entries: "
+            + ", ".join(
+                f"{item['va']} ({item['name'] or 'candidate'})"
+                for item in candidate_entries[:5]
+            )
+        )
+    return {
+        "failure_kind": failure_kind,
+        "effective_start": hex(effective_start) if effective_start is not None else None,
+        "steps": steps,
+        "fault_addr": hex(fault_addr) if fault_addr is not None else None,
+        "error_message": err_msg,
+        "entry_in_function_table": entry_in_function_table,
+        "candidate_entries": candidate_entries,
+        "next_hint": " ".join(hint_parts),
+    }
+
+
 def _record_candidate(
     ws: Workspace,
     candidate: dict,
@@ -348,6 +514,7 @@ def _record_candidate(
     engine: str,
     fallback_from: str | None,
     record: bool,
+    start: int | None = None,
 ) -> dict:
     payload = candidate["payload"]
     mode = payload.get("mode") or "pe"
@@ -370,6 +537,11 @@ def _record_candidate(
         summary += f"; {len(inferred)} import signature(s) inferred"
     if fallback_from:
         summary += f" (fallback from {fallback_from})"
+    diagnosis = (
+        _diagnose_failure(ws, payload, mode=mode, start=start)
+        if status == "failed"
+        else None
+    )
     entry = {
         "id": STAGE_EMU,
         "status": status,
@@ -394,8 +566,10 @@ def _record_candidate(
             "inferred_imports": inferred,
         },
     }
+    if diagnosis is not None:
+        entry["data"]["diagnosis"] = diagnosis
     stage = ws.record_stage(entry) if record else None
-    return {
+    result = {
         "ok": gate == "pass",
         "run_id": candidate["run_id"],
         "status": status,
@@ -408,6 +582,9 @@ def _record_candidate(
         "engine": engine,
         "fallback_from": fallback_from,
     }
+    if diagnosis is not None:
+        result["diagnosis"] = diagnosis
+    return result
 
 
 def _drop_candidate(ws: Workspace, candidate: dict) -> None:

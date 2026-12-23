@@ -36,10 +36,10 @@ flowchart LR
 
 ## 2. workspace 布局
 
-工作区目录为 `<stem>-<sha256[:8]>`；同路径已存在且内容不同（哈希不匹配）时 `init` 报 `workspace.hash_mismatch`，`--force` 会另建 `<key>-b`、`<key>-c`，不删除旧目录。
+工作区目录为 `<stem>-<sha256[:8]>`，默认建在样本所在目录下；`XA_WORKSPACES`、配置中的 `workspaces` 或 `--ws-root` 可覆盖根目录。同路径已存在且内容不同（哈希不匹配）时 `init` 报 `workspace.hash_mismatch`，`--force` 会另建 `<key>-b`、`<key>-c`，不删除旧目录。
 
 ```text
-workspaces/<stem>-<sha256[:8]>/
+<sample-parent>/<stem>-<sha256[:8]>/
   manifest.json                       # 事实源（原子写）
   sample.json                         # 原始样本元数据
   sample/<safe_stem><ext>             # 只读副本，路径 ASCII 化

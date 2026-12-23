@@ -5,6 +5,7 @@ from __future__ import annotations
 from .. import route as route_mod
 from .. import strings as strings_mod
 from .. import triage
+from ..config import TOOL_SPEC_DEFAULTS
 from ..errors import XaError
 from ..registry import (
     ActionSpec,
@@ -189,7 +190,9 @@ def action_workspace_init(rt, params: dict) -> dict:
     sample = params.get("sample") or params.get("path")
     if not sample:
         raise XaError("sample is required", code="bad-param")
-    root = params.get("root") or params.get("ws_root") or rt.settings.workspaces
+    root = rt.settings.workspace_root_for(
+        sample, params.get("root") or params.get("ws_root")
+    )
     ws = Workspace.create(sample, root, force=bool(params.get("force", False)))
     ws.record_plugins(rt.registry)
     return {
@@ -316,6 +319,18 @@ def plugin() -> ToolflowPlugin:
             required=True,
             probe_args=None,
             custom_probe=probe_python_deps,
+        ),
+        ToolSpec(
+            name="xa-harness",
+            config_key="xa_harness",
+            env_vars=("XA_HARNESS",),
+            auto_paths=TOOL_SPEC_DEFAULTS["xa-harness"]["auto_paths"],
+            required=False,
+            probe_args=("--version",),
+            feature_checks={
+                "agent_harness": lambda tc: tc.tools.get("xa-harness") is not None
+                and tc.tools["xa-harness"].status == "ok"
+            },
         ),
     )
     stages = (

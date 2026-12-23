@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import importlib.metadata
 import json
+import re
+import threading
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -13,6 +15,7 @@ from . import route as route_module
 from .errors import GateError, XaError
 from .runtime import ExecutionPolicy, WorkflowRuntime
 from .stages import (
+    STAGE_CAPABILITIES,
     STAGE_REPORT,
     STAGE_TRIAGE,
     latest_stages,
@@ -21,6 +24,10 @@ from .util import now_iso, write_json
 from .workspace import Workspace
 
 REPORT_REL = "reports/report.md"
+
+
+def _safe_session_name(session_id: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._-]", "_", session_id) or "session"
 
 
 @dataclass(frozen=True)
@@ -56,6 +63,12 @@ class HarnessDriver(Protocol):
     name: str
 
     def decide(self, state: HarnessState) -> HarnessDecision: ...
+
+
+class SessionDriver(Protocol):
+    name: str
+
+    def run_session(self, session: "HarnessSession") -> dict[str, Any]: ...
 
 
 _DRIVERS: dict[str, Callable[..., HarnessDriver]] = {}
@@ -99,9 +112,10 @@ def create_driver(name: str, **kwargs: Any) -> HarnessDriver:
     if factory is None:
         raise XaError(f"unknown harness driver {name!r}", code="harness.driver")
     driver = factory(**kwargs)
-    if not hasattr(driver, "decide"):
+    if not (hasattr(driver, "decide") or callable(getattr(driver, "run_session", None))):
         raise XaError(
-            f"driver {name!r} does not implement decide()", code="harness.driver"
+            f"driver {name!r} does not implement decide() or run_session()",
+            code="harness.driver",
         )
     return driver
 
@@ -126,11 +140,13 @@ class DeterministicDriver:
         baseline: list[str] | None = None,
         verify: bool = False,
         registry: Any = None,
+        skip_capabilities: bool = False,
     ) -> None:
         self.profile = profile
         self.baseline = list(baseline) if baseline else None
         self.verify = bool(verify)
         self.registry = registry
+        self.skip_capabilities = bool(skip_capabilities)
         self._pending_stop: tuple[str | None, str] | None = None
 
     def _reg(self):
@@ -148,6 +164,8 @@ class DeterministicDriver:
         }
         if self.baseline is not None:
             params["baseline"] = self.baseline
+        if stage_id == STAGE_CAPABILITIES and self.skip_capabilities:
+            params["params"] = {"skip": True}
         return params
 
     def _stop(
@@ -341,6 +359,16 @@ register_driver("deterministic", DeterministicDriver)
 register_driver("scripted", ScriptedDriver)
 
 
+def _agent_driver_factory(**kwargs: Any) -> SessionDriver:
+    """LLM agent harness powered by the Rust xa-harness engine."""
+    from .tools.xaharness import RustAgentDriver
+
+    return RustAgentDriver(**kwargs)
+
+
+register_driver("agent", _agent_driver_factory)
+
+
 class HarnessSession:
     """Binds a driver to a workspace and writes transcript.jsonl + summary.json."""
 
@@ -352,11 +380,14 @@ class HarnessSession:
         ws: Workspace,
         policy: ExecutionPolicy | None = None,
         session_id: str | None = None,
+        event_sink: Callable[[HarnessEvent], None] | None = None,
     ) -> None:
         self.runtime = runtime
         self.driver = driver
         self.ws = ws
         self.policy = policy or runtime.policy or ExecutionPolicy()
+        self._event_sink = event_sink
+        self._event_lock = threading.Lock()
         if hasattr(driver, "registry") and getattr(driver, "registry", None) is None:
             try:
                 driver.registry = runtime.registry
@@ -367,34 +398,46 @@ class HarnessSession:
                 f"ses-{datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:6]}"
             )
         self.session_id = str(session_id)
-        self.transcript_rel = (
-            f"artifacts/harness/{self.session_id}/transcript.jsonl"
-        )
-        self.summary_rel = f"artifacts/harness/{self.session_id}/summary.json"
+        safe_session = _safe_session_name(self.session_id)
+        self.session_dir_rel = f"artifacts/harness/{safe_session}"
+        self.transcript_rel = f"{self.session_dir_rel}/transcript.jsonl"
+        self.summary_rel = f"{self.session_dir_rel}/summary.json"
         self._transcript_path = ws.artifact_path(self.transcript_rel)
         self._events: list[HarnessEvent] = []
+        self._seq = 0
+        self._transcript_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def append_event(self, kind: str, data: dict[str, Any] | None = None) -> None:
+        self._append_event(kind, dict(data or {}))
 
     def _append_event(self, kind: str, data: dict[str, Any]) -> None:
-        event = HarnessEvent(
-            seq=len(self._events) + 1,
-            ts=now_iso(),
-            kind=kind,
-            data=dict(data or {}),
-        )
-        self._events.append(event)
-        with open(self._transcript_path, "a", encoding="utf-8") as fh:
-            fh.write(
-                json.dumps(
-                    {
-                        "seq": event.seq,
-                        "ts": event.ts,
-                        "kind": event.kind,
-                        "data": event.data,
-                    },
-                    ensure_ascii=False,
-                )
-                + "\n"
+        with self._event_lock:
+            self._seq += 1
+            event = HarnessEvent(
+                seq=self._seq,
+                ts=now_iso(),
+                kind=kind,
+                data=dict(data or {}),
             )
+            self._events.append(event)
+            with open(self._transcript_path, "a", encoding="utf-8") as fh:
+                fh.write(
+                    json.dumps(
+                        {
+                            "seq": event.seq,
+                            "ts": event.ts,
+                            "kind": event.kind,
+                            "data": event.data,
+                        },
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                )
+            if self._event_sink is not None:
+                try:
+                    self._event_sink(event)
+                except Exception:  # noqa: BLE001 - UI sink must not break the session
+                    pass
 
     def run(self) -> dict:
         ws = self.ws
@@ -415,7 +458,22 @@ class HarnessSession:
                 ws.set_active_sample(ws.manifest["sample"]["workspace_path"])
             except XaError:
                 pass
-        self._transcript_path.write_text("", encoding="utf-8")
+        if bool(getattr(driver, "resume", False)) and self._transcript_path.is_file():
+            max_seq = 0
+            for line in self._transcript_path.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                try:
+                    item = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                seq = item.get("seq")
+                if isinstance(seq, int) and seq > max_seq:
+                    max_seq = seq
+            self._seq = max_seq
+        else:
+            self._seq = 0
+            self._transcript_path.write_text("", encoding="utf-8")
 
         def listener(event: dict[str, Any]) -> None:
             self._append_event(event.get("kind", "event"), event.get("data") or {})
@@ -436,11 +494,32 @@ class HarnessSession:
         history: list[dict[str, Any]] = []
         last_result: dict[str, Any] | None = None
         failed_flag = False
+        extra: dict[str, Any] = {}
         max_steps = max(1, int(self.policy.max_steps or 40))
         try:
-            catalog_summary = rt.catalog(include_schemas=False)
+            session_done = False
+            run_session = getattr(driver, "run_session", None)
+            if callable(run_session):
+                outcome = run_session(self)
+                if not isinstance(outcome, dict):
+                    raise XaError(
+                        "driver run_session must return a dict", code="harness.driver"
+                    )
+                stages_run = list(outcome.get("stages_run") or [])
+                stopped_at = outcome.get("stopped_at")
+                note = outcome.get("note") or ws.manifest.get("next_note")
+                failed_flag = bool(outcome.get("failed"))
+                extra = dict(outcome.get("extra") or {})
+                if outcome.get("analysis_report") is not None:
+                    extra.setdefault("analysis_report", outcome.get("analysis_report"))
+                if outcome.get("notebook") is not None:
+                    extra.setdefault("notebook", outcome.get("notebook"))
+                session_done = True
+            catalog_summary = (
+                rt.catalog(include_schemas=False) if not session_done else {}
+            )
             skill_bundle: dict[str, Any] | None = None
-            for step in range(max_steps):
+            for step in range(0 if session_done else max_steps):
                 if skill_bundle is None:
                     latest = latest_stages(ws.manifest)
                     triage_rec = latest.get(STAGE_TRIAGE)
@@ -614,8 +693,9 @@ class HarnessSession:
                     note = result.get("message")
                     break
             else:
-                stopped_at = "step_limit"
-                note = "step limit reached"
+                if not session_done:
+                    stopped_at = "step_limit"
+                    note = "step limit reached"
         finally:
             if listener in rt.event_listeners:
                 rt.event_listeners.remove(listener)
@@ -637,13 +717,25 @@ class HarnessSession:
             "report": REPORT_REL,
             "transcript": self.transcript_rel,
             "exit_code": exit_code,
+            "failed": failed_flag,
+            "extra": extra,
         }
+        if extra.get("analysis_report") is not None:
+            summary["analysis"] = extra.get("analysis_report")
+        if extra.get("notebook") is not None:
+            summary["notebook"] = extra.get("notebook")
         write_json(ws.artifact_path(self.summary_rel), summary)
         self._append_event(
             "session.end",
-            {"stopped_at": stopped_at, "note": note, "exit_code": exit_code},
+            {
+                "stopped_at": stopped_at,
+                "note": note,
+                "exit_code": exit_code,
+                "failed": failed_flag,
+                "extra": extra,
+            },
         )
-        return {
+        result = {
             "ok": ok,
             "ws": str(ws.root),
             "session_id": self.session_id,
@@ -656,7 +748,14 @@ class HarnessSession:
             "report": REPORT_REL,
             "transcript": self.transcript_rel,
             "exit_code": exit_code,
+            "failed": failed_flag,
+            "extra": extra,
         }
+        if extra.get("analysis_report") is not None:
+            result["analysis"] = extra.get("analysis_report")
+        if extra.get("notebook") is not None:
+            result["notebook"] = extra.get("notebook")
+        return result
 
 
 __all__ = [
@@ -667,6 +766,7 @@ __all__ = [
     "HarnessSession",
     "HarnessState",
     "ScriptedDriver",
+    "SessionDriver",
     "create_driver",
     "list_drivers",
     "register_driver",

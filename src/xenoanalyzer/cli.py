@@ -57,7 +57,10 @@ def build_parser() -> argparse.ArgumentParser:
     _json_flag(p_init)
     p_init.add_argument("sample", help="path to the sample file")
     p_init.add_argument("--force", action="store_true", help="create a second workspace instead of failing")
-    p_init.add_argument("--ws-root", help="workspace root (default: settings.workspaces)")
+    p_init.add_argument(
+        "--ws-root",
+        help="workspace root (default: sample's directory unless XA_WORKSPACES/config sets one)",
+    )
     p_init.set_defaults(func=cmd_init)
 
     p_status = sub.add_parser("status", help="manifest summary and stage table")
@@ -77,6 +80,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_pipeline.add_argument("--baseline", action="append", default=[], help="YARA baseline file/dir (repeatable)")
     p_pipeline.add_argument("--verify", action="store_true", help="run devirt differential verification")
     p_pipeline.add_argument("--allow-host-exec", action="store_true", help="authorise patched-image execution")
+    p_pipeline.add_argument("--skip-capabilities", action="store_true", help="record the capabilities stage as not_run")
     p_pipeline.add_argument("--ws-root", help="workspace root")
     p_pipeline.set_defaults(func=cmd_pipeline)
 
@@ -119,13 +123,80 @@ def build_parser() -> argparse.ArgumentParser:
     p_harness.add_argument("action", choices=["drivers", "run", "transcript"])
     p_harness.add_argument("--ws", help="workspace directory")
     p_harness.add_argument("--sample", help="create a workspace for this sample first")
-    p_harness.add_argument("--driver", default="deterministic", choices=_driver_choices())
+    p_harness.add_argument("--driver", choices=_driver_choices())
     p_harness.add_argument("--profile", default="auto", choices=_profile_choices())
     p_harness.add_argument("--steps-file", help="JSON list of {action, params} steps for scripted")
     p_harness.add_argument("--session-id")
     p_harness.add_argument("--max-steps", type=int)
     p_harness.add_argument("--allow-host-exec", action="store_true")
+    p_harness.add_argument("--goal", help="agent investigation goal")
+    p_harness.add_argument("--mode", default="freehand", choices=["freehand", "crew", "solo"])
+    p_harness.add_argument("--model")
+    p_harness.add_argument("--provider", choices=["openai", "anthropic"])
+    p_harness.add_argument("--base-url")
+    p_harness.add_argument("--reasoning-effort")
+    p_harness.add_argument("--max-tokens-budget", type=int, help="per-role input/output token budget")
+    p_harness.add_argument("--max-tool-calls", type=int, help="per-role tool-call budget")
+    p_harness.add_argument("--max-wall-sec", type=int, help="per-role wall-clock budget in seconds")
+    boot = p_harness.add_mutually_exclusive_group()
+    boot.add_argument("--bootstrap", dest="bootstrap", action="store_true", default=None)
+    boot.add_argument("--no-bootstrap", dest="bootstrap", action="store_false")
+    verify_group = p_harness.add_mutually_exclusive_group()
+    verify_group.add_argument(
+        "--verify-findings", dest="verify_findings", action="store_true", default=None
+    )
+    verify_group.add_argument(
+        "--no-verify",
+        "--no-verify-findings",
+        dest="verify_findings",
+        action="store_false",
+        help="skip blind verifier review of findings",
+    )
+    compact_group = p_harness.add_mutually_exclusive_group()
+    compact_group.add_argument(
+        "--auto-compact", dest="auto_compact", action="store_true", default=None
+    )
+    compact_group.add_argument(
+        "--no-auto-compact", dest="auto_compact", action="store_false"
+    )
+    p_harness.add_argument("--hard-budget", action="store_true")
+    p_harness.add_argument("--skip-capabilities", action="store_true")
+    p_harness.add_argument("--allow-decode-script", action="store_true")
+    p_harness.add_argument("--no-tty", action="store_true", help="run the UI in plain output mode")
+    p_harness.add_argument(
+        "--mouse",
+        action="store_true",
+        help="enable native Tern pointer/caret editing support in the UI",
+    )
+    p_harness.add_argument("--workspaces-root", help="root directory for workspace listing")
     p_harness.set_defaults(func=cmd_harness)
+
+    p_workspace = sub.add_parser("workspace", help="list, migrate, or clean workspaces")
+    workspace_sub = p_workspace.add_subparsers(dest="workspace_action", required=True)
+
+    p_ws_list = workspace_sub.add_parser("list", help="list discovered workspaces")
+    _json_flag(p_ws_list)
+    p_ws_list.add_argument("--root", help="workspace root")
+    p_ws_list.set_defaults(func=cmd_workspace)
+
+    p_ws_migrate = workspace_sub.add_parser(
+        "migrate", help="move or copy workspaces beside their original samples"
+    )
+    _json_flag(p_ws_migrate)
+    p_ws_migrate.add_argument("--from-root", dest="from_root", help="workspace root to scan")
+    p_ws_migrate.add_argument("--apply", action="store_true", help="mutate disk (default is dry-run)")
+    p_ws_migrate.add_argument("--copy", action="store_true", help="copy instead of moving")
+    p_ws_migrate.add_argument("--force", action="store_true", help="rename conflicts with a suffix")
+    p_ws_migrate.set_defaults(func=cmd_workspace)
+
+    p_ws_clean = workspace_sub.add_parser("clean", help="delete temporary, orphaned, or old workspaces")
+    _json_flag(p_ws_clean)
+    p_ws_clean.add_argument("--root", help="workspace root")
+    p_ws_clean.add_argument("--only-temp", action="store_true")
+    p_ws_clean.add_argument("--orphans", action="store_true")
+    p_ws_clean.add_argument("--older-than-days", type=int)
+    p_ws_clean.add_argument("--apply", action="store_true", help="mutate disk (default is dry-run)")
+    p_ws_clean.set_defaults(func=cmd_workspace)
 
     p_install = sub.add_parser(
         "install",
@@ -161,6 +232,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_install_tools.add_argument("--force", action="store_true", help="overwrite existing tools")
     p_install_tools.add_argument("--dry-run", action="store_true", help="print the plan without writing")
     p_install_tools.set_defaults(func=cmd_install)
+
+    p_install_tern = install_sub.add_parser("tern", help="install the Tern harness plugin")
+    _json_flag(p_install_tern)
+    p_install_tern.add_argument("--path", help="Tern plugins directory (default: Tern config plugins dir)")
+    p_install_tern.add_argument("--check", action="store_true", help="report plugin installation without writing")
+    p_install_tern.add_argument("--force", action="store_true", help="overwrite an existing plugin")
+    p_install_tern.add_argument("--dry-run", action="store_true", help="print the plan without writing")
+    p_install_tern.set_defaults(func=cmd_install)
 
     return parser
 
@@ -207,7 +286,7 @@ def cmd_catalog(args: argparse.Namespace) -> int:
 def cmd_init(args: argparse.Namespace) -> int:
     from .workspace import Workspace
 
-    root = args.ws_root or Settings.load().workspaces
+    root = Settings.load().workspace_root_for(args.sample, args.ws_root)
     ws = Workspace.create(args.sample, root, force=args.force)
     payload = {
         "ok": True,
@@ -287,6 +366,7 @@ def cmd_pipeline(args: argparse.Namespace) -> int:
         baseline=args.baseline,
         verify=args.verify,
         allow_host_exec=args.allow_host_exec,
+        skip_capabilities=args.skip_capabilities,
         ws_root=args.ws_root,
     )
     human = "\n".join(
@@ -422,6 +502,40 @@ def cmd_harness(args: argparse.Namespace) -> int:
     from .harness import HarnessSession, create_driver, list_drivers
     from .runtime import ExecutionPolicy, WorkflowRuntime
 
+    if args.action == "ui":
+        from .ui import UiLaunchOptions, run_ui
+
+        options = UiLaunchOptions(
+            ws=args.ws,
+            sample=args.sample,
+            autorun=bool(args.sample),
+            goal=args.goal,
+            mode=args.mode,
+            profile=args.profile,
+            driver=args.driver or "agent",
+            model=args.model,
+            provider=args.provider,
+            base_url=args.base_url,
+            reasoning_effort=args.reasoning_effort,
+            max_tokens_budget=args.max_tokens_budget,
+            max_tool_calls=args.max_tool_calls,
+            max_wall_sec=args.max_wall_sec,
+            max_steps=args.max_steps,
+            session_id=args.session_id,
+            messages=args.messages,
+            resume=args.resume,
+            allow_decode_script=args.allow_decode_script,
+            allow_host_exec=args.allow_host_exec,
+            bootstrap=args.bootstrap,
+            verify_findings=args.verify_findings,
+            hard_budget=args.hard_budget,
+            auto_compact=args.auto_compact,
+            workspaces_root=args.workspaces_root,
+            no_tty=args.no_tty,
+            mouse=args.mouse,
+        )
+        return run_ui(options)
+
     if args.action == "drivers":
         drivers = list_drivers()
         emit(
@@ -434,19 +548,15 @@ def cmd_harness(args: argparse.Namespace) -> int:
     if args.action == "transcript":
         if not args.ws:
             raise XaError("transcript needs --ws", code="cli.args")
+        from .harness_archive import resolve_session_dir
         from .workspace import Workspace
 
         ws = Workspace.open(args.ws)
-        session_id = args.session_id or (
-            ws.manifest.get("harness") or {}
-        ).get("last_session")
-        if not session_id:
-            raise XaError(
-                "no harness session recorded for this workspace",
-                code="harness.transcript",
-            )
-        rel = f"artifacts/harness/{session_id}/transcript.jsonl"
-        path = ws.artifact_path(rel, mkdir=False)
+        session_id, session_dir = resolve_session_dir(
+            ws, args.session_id, error_code="harness.transcript"
+        )
+        rel = f"artifacts/harness/{session_dir.name}/transcript.jsonl"
+        path = session_dir / "transcript.jsonl"
         if not path.is_file():
             raise XaError(f"transcript not found: {rel}", code="harness.transcript")
         events = [
@@ -469,16 +579,75 @@ def cmd_harness(args: argparse.Namespace) -> int:
     if args.ws:
         ws = Workspace.open(args.ws)
     elif args.sample:
-        ws = Workspace.create(args.sample, Settings.load().workspaces)
+        ws = Workspace.create(
+            args.sample, Settings.load().workspace_root_for(args.sample)
+        )
     else:
         raise XaError("harness run needs --ws or --sample", code="cli.args")
+    if args.action == "chat":
+        from .harness_chat import run_chat_repl
+
+        rt = WorkflowRuntime(Settings.load())
+        try:
+            ws.record_plugins(rt.registry)
+            kwargs = {
+                "goal": None,
+                "messages": args.messages,
+                "resume": False,
+                "mode": args.mode,
+                "profile": args.profile,
+                "baseline": None,
+                "verify": False,
+                "bootstrap": args.bootstrap,
+                "verify_findings": args.verify_findings,
+                "skip_capabilities": args.skip_capabilities,
+                "hard_budget": args.hard_budget,
+                "auto_compact": args.auto_compact,
+                "model": args.model,
+                "provider": args.provider,
+                "base_url": args.base_url,
+                "api_key": None,
+                "reasoning_effort": args.reasoning_effort,
+                "max_tokens_budget": args.max_tokens_budget,
+                "max_tool_calls": args.max_tool_calls,
+                "max_wall_sec": args.max_wall_sec,
+                "max_steps": args.max_steps,
+                "registry": rt.registry,
+                "settings": rt.settings,
+            }
+            policy = ExecutionPolicy(
+                allow_host_exec=args.allow_host_exec,
+                max_steps=args.max_steps or rt.policy.max_steps,
+                allow_decode_script=args.allow_decode_script,
+            )
+            return run_chat_repl(
+                rt,
+                ws,
+                driver_kwargs=kwargs,
+                policy=policy,
+                session_id=args.session_id,
+                resume=bool(args.resume),
+                initial_goal=args.goal,
+                json_mode=bool(getattr(args, "json", False)),
+            )
+        finally:
+            rt.close()
+    resume = bool(getattr(args, "resume", False))
+    if resume and not args.session_id:
+        args.session_id = (ws.manifest.get("harness") or {}).get("last_session")
+    if resume and not args.session_id:
+        raise XaError(
+            "--resume requires --session-id or a workspace with a recorded harness session",
+            code="cli.args",
+        )
+    driver_name = args.driver or "deterministic"
     rt = WorkflowRuntime(Settings.load())
     try:
         ws.record_plugins(rt.registry)
         kwargs: dict[str, Any] = {}
-        if args.driver == "deterministic":
+        if driver_name == "deterministic":
             kwargs = {"profile": args.profile, "registry": rt.registry}
-        elif args.driver == "scripted":
+        elif driver_name == "scripted":
             steps: list[dict] = []
             if args.steps_file:
                 loaded = json.loads(
@@ -490,25 +659,99 @@ def cmd_harness(args: argparse.Namespace) -> int:
         policy = ExecutionPolicy(
             allow_host_exec=args.allow_host_exec,
             max_steps=args.max_steps or rt.policy.max_steps,
+            allow_decode_script=args.allow_decode_script,
         )
         result = HarnessSession(
             rt, driver, ws=ws, policy=policy, session_id=args.session_id
         ).run()
     finally:
         rt.close()
-    human = "\n".join(
-        [
-            f"session : {result['session_id']}",
-            f"driver  : {result['driver']}",
-            f"profile : {result['profile']}",
-            f"stages  : {' -> '.join(result['stages_run'])}",
-            f"stopped : {result['stopped_at'] or 'complete'}",
-            f"report  : {result['report']}",
-            f"transcript: {result['transcript']}",
-        ]
-    )
+    human_lines = [
+        f"session : {result['session_id']}",
+        f"driver  : {result['driver']}",
+        f"profile : {result['profile']}",
+        f"stages  : {' -> '.join(result['stages_run'])}",
+        f"stopped : {result['stopped_at'] or 'complete'}",
+        f"report  : {result['report']}",
+        f"transcript: {result['transcript']}",
+    ]
+    if result.get("analysis"):
+        human_lines.append(f"analysis: {result['analysis']}")
+    if result.get("notebook"):
+        human_lines.append(f"notebook: {result['notebook']}")
+    human = "\n".join(human_lines)
     emit(args, result, human)
     return int(result.get("exit_code", 0))
+
+
+def cmd_workspace(args: argparse.Namespace) -> int:
+    from . import workspace_migrate as wm
+    from .config import Settings
+
+    settings = Settings.load()
+    action = args.workspace_action
+    if action == "list":
+        root = Path(args.root).expanduser() if args.root else settings.workspaces
+        items = wm.discover_workspaces(root)
+        payload = {
+            "ok": True,
+            "root": str(root),
+            "count": len(items),
+            "workspaces": items,
+        }
+        lines = [f"root : {root}"]
+        for item in items:
+            lines.append(
+                f"{item['status']:<20} {item['path']} -> {item.get('dest') or '-'}"
+            )
+        if not items:
+            lines.append("no workspaces discovered")
+        emit(args, payload, "\n".join(lines))
+        return 0
+    if action == "migrate":
+        root = (
+            Path(args.from_root).expanduser() if args.from_root else settings.workspaces
+        )
+        result = wm.migrate_workspaces(
+            root,
+            dry_run=not args.apply,
+            copy_only=args.copy,
+            force=args.force,
+        )
+        lines = [
+            f"from    : {result['from_root']}",
+            f"dry-run : {result['dry_run']}",
+            f"migrated: {len(result['migrated'])}",
+            f"skipped : {len(result['skipped'])}",
+        ]
+        for item in result["items"]:
+            lines.append(
+                f"{item['action']:<12} {item['src']} -> {item.get('dest') or '-'} "
+                f"({item.get('reason') or item.get('status')})"
+            )
+        emit(args, result, "\n".join(lines))
+        return 0
+    root = Path(args.root).expanduser() if args.root else settings.workspaces
+    result = wm.clean_workspaces(
+        root,
+        dry_run=not args.apply,
+        only_temp=args.only_temp,
+        orphans=args.orphans,
+        older_than_days=args.older_than_days,
+    )
+    lines = [
+        f"root    : {result['root']}",
+        f"dry-run : {result['dry_run']}",
+        f"deleted : {result['deleted_count']}",
+        f"freed   : {result['freed_bytes']}",
+        f"reclaim : {result['reclaimable_bytes']}",
+    ]
+    for item in result["items"]:
+        lines.append(
+            f"{item['action']:<13} {item['path']} ({item['bytes']} bytes) [{item['kind']}]"
+        )
+    emit(args, result, "\n".join(lines))
+    return 0
 
 
 def cmd_install(args: argparse.Namespace) -> int:
@@ -540,6 +783,40 @@ def cmd_install(args: argparse.Namespace) -> int:
             lines.append(json.dumps(result["merged"], ensure_ascii=False, indent=2))
         emit(args, result, "\n".join(lines))
         return 0
+
+    if args.install_target == "tern":
+        target = (
+            Path(args.path).expanduser()
+            if args.path
+            else install_mod.default_tern_plugins_dir()
+        )
+        result = install_mod.install_tern_plugin(
+            repo,
+            target,
+            check=args.check,
+            force=args.force,
+            dry_run=args.dry_run,
+        )
+        lines = [
+            f"repo   : {result['repo']}",
+            f"source : {result['source']}",
+            f"target : {result['target']}",
+            f"plugin : {result['plugin_id']}",
+        ]
+        if args.check:
+            state = "installed" if result["installed"] else "not-installed"
+            linked = "linked" if result.get("linked") else "copied"
+            flag = "ok" if result["valid"] else "INVALID"
+            lines.append(f"{result['plugin_id']:<24} {state:<14} {linked:<8} {flag}")
+            for problem in result.get("problems") or []:
+                lines.append(f"problem: {problem}")
+        else:
+            if result.get("dry_run"):
+                lines.append("dry-run: no files written")
+            elif result.get("action"):
+                lines.append(f"{result['action']} {result['plugin_id']} -> {result.get('path')}")
+        emit(args, result, "\n".join(lines))
+        return 0 if result["ok"] else 1
 
     if args.install_target == "tools":
         source = Path(args.source).expanduser() if args.source else None
@@ -677,7 +954,8 @@ def _workspace(args: argparse.Namespace):
     if getattr(args, "ws", None):
         return Workspace.open(args.ws)
     if sample:
-        return Workspace.create(sample, Settings.load().workspaces)
+        settings = Settings.load()
+        return Workspace.create(sample, settings.workspace_root_for(sample))
     raise XaError("either --ws or --sample is required", code="cli.args")
 
 

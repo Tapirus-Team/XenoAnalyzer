@@ -793,6 +793,15 @@ wheels = [
 ]
 
 [[package]]
+name = "tern-sdk"
+version = "1.0.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/0b/09/76cc443a1ae43204dcaeaa176bdade422c541cf777023edf522f872b4929/tern_sdk-1.0.1.tar.gz", hash = "sha256:6500ae645b0eb832da363322d123ce0a499707baa00dad707414b0a9b7023d5b", size = 107751, upload-time = "2026-12-21T19:49:02.983Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ad/29/4098ba393e67bfe252471f71d8d85d9f64568857e78ae7a1296ea0913eea/tern_sdk-1.0.1-py3-none-any.whl", hash = "sha256:541e1331534cf5d2308afa1fb50bb6051d8686d13ae47d15fbb3e32d0e9560d0", size = 80664, upload-time = "2026-12-21T19:49:01.49Z" },
+]
+
+[[package]]
 name = "typing-extensions"
 version = "4.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -852,6 +861,7 @@ dependencies = [
     { name = "capstone" },
     { name = "lief" },
     { name = "mcp" },
+    { name = "tern-sdk" },
     { name = "unicorn" },
     { name = "yara-x" },
 ]
@@ -867,6 +877,7 @@ requires-dist = [
     { name = "lief", specifier = ">=0.17,<0.18" },
     { name = "mcp", specifier = ">=1.28,<2" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
+    { name = "tern-sdk", specifier = ">=1.0.1,<2" },
     { name = "unicorn", specifier = ">=2.1,<3" },
     { name = "yara-x", specifier = "==1.23.0" },
 ]

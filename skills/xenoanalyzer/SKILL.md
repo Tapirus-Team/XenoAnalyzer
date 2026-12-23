@@ -84,7 +84,7 @@ profile 与路由：`native` 覆盖 `native-x64`/`native-x86`/`native-arm64`/`na
 - 失败阶段的 stderr 在 stage 记录的 `error.stderr_tail`，日志路径在 `artifacts[]`；从 `xa status --ws <ws> --json` 或 `manifest.json` 取，不要按固定文件名猜。
 - 在已完成 workspace 上重跑只重跑 `pipeline` 链/`triage`，不会自动重做脱壳；要重跑整链用新样本路径或 `xa init --force` 另开目录。
 - 能力边界：完整 VMP VM 还原、x86/ARM64 原生深挖、APK 的 native `.so` 都不在本工具链内，交由外部工具链继续。
-- 内部 harness：`xa harness run --sample <sample> --driver deterministic --json` 或 `xa harness drivers/transcript`（MCP `xa_harness`）会把 `transcript.jsonl` 与 `summary.json` 写进 `artifacts/harness/<session>/`，并把 `manifest.harness` 标为 `internal`。
+- 内部 harness：`xa harness run --sample <sample> --driver deterministic --json` 或 `xa harness drivers/transcript`（MCP `xa_harness`）会把 `transcript.jsonl` 与 `summary.json` 写进 `artifacts/harness/<session>/`，并把 `manifest.harness` 标为 `internal`。多轮对话可用 `--messages <json|file>` 传入历史 `{role,content}` 轮次；续跑用 `--resume [--session-id <id>]`（省略 id 时取 workspace `last_session`），会沿用 notebook/conversation 并追加 transcript；超长历史按上下文预算只保留最近轮次，完整历史按 JSONL 追加到 `conversation.full.jsonl`（旧 `conversation.full.json` 会在续跑时迁移）；归档超过 32 MiB 时裁剪旧行到约 24 MiB，单条消息序列化超过 24 MiB 时截断并标注 `[harness archive truncated: ...]`，追加前会丢弃崩溃遗留的不完整尾行；追加/重写通过目录内锁文件串行化（Windows 独占句柄，Unix `flock`，进程退出自动释放），等待 30 秒超时。
 
 ## 交付物
 

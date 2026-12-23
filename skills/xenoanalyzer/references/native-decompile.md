@@ -51,7 +51,7 @@ MCP 等价：`xa_stage(ws_path, "decompile:open", params={"backend": "auto"|"mas
 6. 记录：`xa query decompile annotate --ws <ws> --records notes.jsonl --json` 把命名/注释写回项目，这是可进入 E-xxx 的锚定产物；`notes.jsonl` 每行一条，如 `{"func":"0x140001050","name":"xa_entry"}`。
 7. 结论：导入表只写“声明依赖”；要写“实际调用”必须给出 xref/调用点/函数地址，否则标 `likely` 或 NOT_RUN。
 
-op 白名单：`info/functions/decompile/disasm/xrefs/strings/globals/classes/class/vtables/callers/callees/common_refs/annotate/project_init/project_check/project_status/changes_since/help`，以及 `search_const/search_bytes/read_mem/hw_scan/decompile_tree/hot_trees/call_path/import_defs/defs/batch/diff/inspect_container/deobf/slice/trace/extract/migrate/sig_info`；`functions` 额外接受 `address`/`flag`，`decompile` 额外接受 `exact`。未知参数会被拒绝。
+op 白名单：`info/functions/decompile/disasm/xrefs/strings/globals/classes/class/vtables/callers/callees/common_refs/annotate/project_init/project_check/project_status/changes_since/help`，以及 `search_const/search_bytes/read_mem/hw_scan/decompile_tree/hot_trees/call_path/import_defs/defs/batch/diff/inspect_container/deobf/slice/trace/extract/migrate/sig_info`；`functions` 额外接受 `address`/`flag`，`decompile` 额外接受 `exact`。常见别名会在进入协议前归一化（`va`/`addr`/`rva` → `address`，`size`/`length`/`count`/`rows` → `max_bytes`，`read_mem` 的 `size`/`len`/`count` → `length`），其他未知参数会被拒绝。`disasm` 对不在函数表中的地址（如 PE entry point）会回退到 `read_mem` + capstone 原始反汇编，结果带 `fallback=raw_disasm`；`decompile` 仍要求已知函数，unknown 时提示改用 `disasm`。
 
 扩展 ops 示例（需 `--params-file`/MCP 数组传复杂参数）：
 

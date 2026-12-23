@@ -23,6 +23,7 @@ def run(
     baseline: list[str] | None = None,
     verify: bool = False,
     allow_host_exec: bool = False,
+    skip_capabilities: bool = False,
     ws_root: str | Path | None = None,
     toolchain: Any = None,
     registry: Registry | None = None,
@@ -51,9 +52,7 @@ def run(
     profiles = runtime.registry.profile_names()
     if profile not in profiles:
         raise XaError(f"unknown profile {profile!r}", code="bad-param")
-    root = ws_root or getattr(
-        runtime.settings, "workspaces", Path.cwd() / "workspaces"
-    )
+    root = runtime.settings.workspace_root_for(sample, ws_root)
     ws = Workspace.create(sample, root)
     ws.record_plugins(runtime.registry)
     driver = DeterministicDriver(
@@ -61,6 +60,7 @@ def run(
         baseline=baseline,
         verify=verify,
         registry=runtime.registry,
+        skip_capabilities=skip_capabilities,
     )
     policy = ExecutionPolicy(
         allow_host_exec=allow_host_exec,

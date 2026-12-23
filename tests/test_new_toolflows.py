@@ -9,7 +9,8 @@ from types import SimpleNamespace
 import pytest
 from conftest import FakeToolchain, pe_gnu_marker
 
-from xenoanalyzer import decompile, report, triage
+from xenoanalyzer import decompile, pipeline, report, triage
+from xenoanalyzer.cli import main
 from xenoanalyzer.config import Settings
 from xenoanalyzer.errors import GateError, ToolError, XaError
 from xenoanalyzer.registry import Registry
@@ -163,7 +164,15 @@ def test_capa_exit_zero_without_json_is_failed(tmp_path, monkeypatch):
 
     def fake_run(exe, sample, rules_dir, out_json, **kwargs):
         return ToolRun(
-            argv=["capa_cli"], cwd=str(ws.root), exit_code=0, stdout="from_file error: bad rule"
+            argv=["capa_cli"],
+            cwd=str(ws.root),
+            exit_code=0,
+            stdout=(
+                'SMDAError(ParseError(Malformed("Failed to read name at offset 0xe481c: '
+                'bad input invalid utf8")))'
+                "\nTime taken (seconds): 821.6125ms"
+            ),
+            stderr="stderr detail: parser aborted",
         )
 
     monkeypatch.setattr(capa, "run", fake_run)
@@ -175,7 +184,13 @@ def test_capa_exit_zero_without_json_is_failed(tmp_path, monkeypatch):
     assert record["status"] == "failed"
     assert record["verification"]["result"] == "fail"
     assert record["error"]["code"] == "capa.failed"
-    assert "from_file error" in record["error"]["message"]
+    message = record["error"]["message"]
+    assert "SMDAError" in message
+    assert "invalid utf8" in message
+    assert "Time taken" in message
+    assert "stderr detail: parser aborted" in message
+    assert "capa wrote no output file" in message
+    assert message in record["verification"]["detail"]
 
 
 def test_capa_unavailable_and_format_gates(tmp_path):
@@ -200,6 +215,136 @@ def test_capa_unavailable_and_format_gates(tmp_path):
     result2 = runtime2.run_stage(ws2, STAGE_CAPABILITIES, {})
     assert result2["status"] == "not_run"
     assert result2["gate"] == "capa.format"
+
+
+def test_capa_classify_failure_kinds():
+    kind, hint = capa.classify_failure(
+        "SMDAError(ParseError(Malformed(\"bad input invalid utf8\")))", 1
+    )
+    assert kind == "packed_or_malformed_pe"
+    assert "--skip-capabilities" in hint
+    assert capa.classify_failure("packed binary unsupported", 1)[0] == "packed_or_malformed_pe"
+    assert capa.classify_failure("operation timed out", 1)[0] == "timeout"
+    assert "timeout=<sec>" in capa.classify_failure("timeout", 1)[1]
+    assert capa.classify_failure("rule yaml parse error", 1)[0] == "rules_error"
+    assert "XA_CAPA_RULES" in capa.classify_failure("rule directory bad", 1)[1]
+    kind, hint = capa.classify_failure("some odd tool failure", 1)
+    assert kind == "tool_error"
+    assert "logs/capabilities.log" in hint
+
+
+def test_capa_failure_kind_and_next_hint_in_manifest_and_report(tmp_path, monkeypatch):
+    ws = Workspace.create(pe_gnu_marker(), tmp_path / "ws")
+    triage.run(ws)
+    settings = SimpleNamespace(
+        capa=tmp_path / "capa_cli.exe",
+        capa_rules=tmp_path,
+        capa_sigs=None,
+        timeout_sec=30,
+        repo=tmp_path,
+    )
+    tc = FakeToolchain(features={"capabilities": True}, settings=settings)
+
+    def fake_run(exe, sample, rules_dir, out_json, **kwargs):
+        return ToolRun(
+            argv=["capa_cli"],
+            cwd=str(ws.root),
+            exit_code=1,
+            stdout="SMDAError(ParseError(Malformed(\"bad input invalid utf8\")))",
+        )
+
+    monkeypatch.setattr(capa, "run", fake_run)
+    registry = Registry.load(include_entry_points=False, include_toml=False)
+    runtime = WorkflowRuntime(Settings.load(), registry=registry, toolchain=tc)
+    result = runtime.run_stage(ws, STAGE_CAPABILITIES, {})
+    assert result["ok"] is False
+    assert result["status"] == "failed"
+    assert result["failure_kind"] == "packed_or_malformed_pe"
+    assert "--skip-capabilities" in result["next_hint"]
+    record = ws.latest(STAGE_CAPABILITIES)
+    assert record["status"] == "failed"
+    assert record["verification"]["result"] == "fail"
+    assert record["data"]["failure_kind"] == "packed_or_malformed_pe"
+    assert "--skip-capabilities" in record["data"]["next_hint"]
+    assert record["error"]["failure_kind"] == "packed_or_malformed_pe"
+    assert record["error"]["next_hint"] == record["data"]["next_hint"]
+
+    built = report.build(ws, registry=registry)
+    assert built["ok"] is True, built["problems"]
+    text = ws.artifact_path(report.REPORT_REL).read_text(encoding="utf-8")
+    section = text.split("## 5. Capabilities & security checks")[1].split("## 6. Emulation")[0]
+    assert "failure_kind: packed_or_malformed_pe" in section
+    assert "next_hint:" in section
+    assert "--skip-capabilities" in section
+
+
+def test_skip_capabilities_stage_gate_and_cli(tmp_path, capsys):
+    ws = Workspace.create(pe_gnu_marker(), tmp_path / "ws")
+    triage.run(ws)
+    registry = Registry.load(include_entry_points=False, include_toml=False)
+    runtime = WorkflowRuntime(Settings.load(), registry=registry, toolchain=FakeToolchain())
+    result = runtime.run_stage(ws, STAGE_CAPABILITIES, {"skip": True})
+    assert result["ok"] is False
+    assert result["status"] == "not_run"
+    assert result["gate"] == "capa.skipped"
+    assert result["code"] == "capa.skipped"
+    record = ws.latest(STAGE_CAPABILITIES)
+    assert record["status"] == "not_run"
+    assert record["verification"]["gate"] == "capa.skipped"
+    assert record["verification"]["result"] == "not_run"
+
+    ws2 = Workspace.create(pe_gnu_marker(), tmp_path / "ws2")
+    triage.run(ws2)
+    code = main(
+        [
+            "stage",
+            "capabilities",
+            "--ws",
+            str(ws2.root),
+            "--param",
+            "skip=true",
+            "--json",
+        ]
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert code in (0, 1)
+    assert payload["status"] == "not_run"
+    assert payload["gate"] == "capa.skipped"
+    assert (
+        Workspace.open(ws2.root).latest(STAGE_CAPABILITIES)["verification"]["result"]
+        == "not_run"
+    )
+
+
+def test_skip_capabilities_pipeline_records_not_run(tmp_path):
+    result = pipeline.run(
+        pe_gnu_marker(),
+        profile="native",
+        ws_root=tmp_path,
+        skip_capabilities=True,
+    )
+    assert result["exit_code"] == 0, result
+    assert result["stopped_at"] is None
+    assert "capabilities" in result["stages_run"]
+    ws = Workspace.open(result["ws"])
+    record = ws.latest(STAGE_CAPABILITIES)
+    assert record is not None
+    assert record["status"] == "not_run"
+    assert record["verification"]["gate"] == "capa.skipped"
+    assert record["verification"]["result"] == "not_run"
+    assert ws.latest("report")["verification"]["result"] == "pass"
+
+
+def test_unknown_stage_error_lists_known_stages_and_suggestion(tmp_path):
+    ws = Workspace.create(pe_gnu_marker(), tmp_path / "ws")
+    registry = Registry.load(include_entry_points=False, include_toml=False)
+    runtime = WorkflowRuntime(Settings.load(), registry=registry)
+    with pytest.raises(XaError) as excinfo:
+        runtime.run_stage(ws, "capa", {})
+    message = str(excinfo.value)
+    assert "unknown stage 'capa'" in message
+    assert "capabilities" in message
+    assert "did you mean 'capabilities'?" in message
 
 
 # -- mashbox-decomp ------------------------------------------------------

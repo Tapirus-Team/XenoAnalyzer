@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import os
 import time
 from dataclasses import dataclass
@@ -24,6 +25,7 @@ class ExecutionPolicy:
     allow_host_exec: bool = False
     max_steps: int = 40
     workspace_root: Path | None = None
+    allow_decode_script: bool = False
 
 
 class SessionManager:
@@ -236,7 +238,13 @@ class WorkflowRuntime:
     ) -> dict:
         spec = self.registry.stage(stage_id)
         if spec is None:
-            raise XaError(f"unknown stage {stage_id!r}", code="pipeline.stage")
+            known = sorted(item.id for item in self.registry.stages())
+            suggestion = difflib.get_close_matches(stage_id, known, n=1, cutoff=0.4)
+            hint = f"; did you mean {suggestion[0]!r}?" if suggestion else ""
+            raise XaError(
+                f"unknown stage {stage_id!r}; known stages: {', '.join(known)}{hint}",
+                code="pipeline.stage",
+            )
         params = dict(params or {})
         effective_allow = self._effective_allow_host_exec(allow_host_exec)
         self.emit_event(

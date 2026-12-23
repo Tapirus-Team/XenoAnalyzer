@@ -229,6 +229,26 @@ def test_harness_cli_scripted_round_trip(tmp_path, capsys):
     assert {"deterministic", "scripted"} <= {row["name"] for row in drivers["drivers"]}
 
 
+def test_harness_event_sink_and_safe_session_dir(tmp_path):
+    runtime = _runtime()
+    ws = Workspace.create(pe_gnu_marker(), tmp_path / "ws")
+    seen = []
+    session = HarnessSession(
+        runtime,
+        ScriptedDriver([{"action": "stage.run", "params": {"stage": "triage"}}]),
+        ws=ws,
+        session_id="custom/session id",
+        event_sink=seen.append,
+    )
+    result = session.run()
+    assert result["session_id"] == "custom/session id"
+    assert session.session_dir_rel == "artifacts/harness/custom_session_id"
+    assert (ws.root / "artifacts/harness/custom_session_id/transcript.jsonl").is_file()
+    assert seen and seen[0].kind == "session.start"
+    assert seen[-1].kind == "session.end"
+    assert [event.seq for event in seen] == list(range(1, len(seen) + 1))
+
+
 def test_runtime_invoke_and_catalog(tmp_path):
     runtime = _runtime()
     catalog = runtime.catalog(include_schemas=False)

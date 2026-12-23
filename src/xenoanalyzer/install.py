@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
+import sys
 import sysconfig
 import tempfile
+import tomllib
 import urllib.request
 import zipfile
 from collections.abc import Iterator
@@ -21,6 +24,7 @@ from .util import read_json, sha256_file, write_json
 
 MCP_TIMEOUT_MS = 600_000
 SKILLS_DIR = "skills"
+TERN_PLUGIN_DIR = "tern-plugin"
 SKILL_PREFIX = "xenoanalyzer"
 # Pre-rename installs ("xanalyzer") and older split skills ("xenoanalyzer-*") are stale.
 LEGACY_PREFIXES = ("xanalyzer", "xenoanalyzer-")
@@ -61,6 +65,19 @@ def default_mcp_path() -> Path:
 
 def default_skills_dir() -> Path:
     return Path.home() / ".omp" / "agent" / "skills"
+
+
+def default_tern_plugins_dir() -> Path:
+    override = os.environ.get("TERN_CONFIG_DIR")
+    if override:
+        base = Path(override).expanduser()
+    elif sys.platform == "win32":
+        base = Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming")) / "Tern"
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support" / "Tern"
+    else:
+        base = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config")) / "Tern"
+    return base / "plugins"
 
 
 def _ephemeral_python(python: Path) -> bool:
@@ -495,6 +512,127 @@ def inspect_skills(repo: Path, target: Path) -> dict[str, Any]:
         "target_valid": target_valid,
         "skills": rows,
         "legacy": legacy,
+    }
+
+
+def _tern_plugin_source(repo: Path) -> Path:
+    local = Path(repo).expanduser() / TERN_PLUGIN_DIR
+    if (local / "plugin.toml").is_file():
+        return local
+    bundled = Path(sysconfig.get_path("data")) / "share" / "xenoanalyzer" / TERN_PLUGIN_DIR
+    if (bundled / "plugin.toml").is_file():
+        return bundled
+    raise XaError(
+        f"Tern plugin directory not found: {local} or {bundled}",
+        code="install.tern",
+    )
+
+
+def _tern_plugin_manifest(source: Path) -> tuple[str, list[str]]:
+    manifest = source / "plugin.toml"
+    try:
+        data = tomllib.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        raise XaError(f"cannot read {manifest}: {exc}", code="install.tern") from exc
+    plugin_id = data.get("id")
+    if not isinstance(plugin_id, str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,31}", plugin_id):
+        raise XaError(
+            f"invalid Tern plugin id in {manifest}: {plugin_id!r}",
+            code="install.tern",
+        )
+    problems: list[str] = []
+    if data.get("schema") != 1:
+        problems.append("plugin.toml schema must be 1")
+    entries = [key for key in ("host", "window") if data.get(key)]
+    if not entries:
+        problems.append("plugin.toml needs host or window entry")
+    for key in entries:
+        rel = data.get(key)
+        if not isinstance(rel, str) or not (source / rel).is_file():
+            problems.append(f"missing {key} entry: {rel}")
+    return plugin_id, problems
+
+
+def inspect_tern_plugin(repo: Path, target: Path | None = None) -> dict[str, Any]:
+    repo = Path(repo).expanduser()
+    target = Path(target).expanduser() if target is not None else default_tern_plugins_dir()
+    source = _tern_plugin_source(repo)
+    plugin_id, problems = _tern_plugin_manifest(source)
+    target_valid = not (target.exists() and not target.is_dir())
+    plugin_dir = target / plugin_id
+    link_path = target / f"{plugin_id}.path"
+    installed = (plugin_dir / "plugin.toml").is_file() or link_path.is_file()
+    linked = link_path.is_file()
+    link_target = None
+    if linked:
+        try:
+            link_target = link_path.read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeDecodeError):
+            problems.append(f"cannot read link file: {link_path}")
+    return {
+        "ok": target_valid and not problems,
+        "repo": str(repo),
+        "source": str(source),
+        "target": str(target),
+        "plugin_id": plugin_id,
+        "target_valid": target_valid,
+        "installed": installed,
+        "linked": linked,
+        "link_target": link_target,
+        "valid": not problems,
+        "problems": problems,
+    }
+
+
+def install_tern_plugin(
+    repo: Path,
+    target: Path | None = None,
+    *,
+    check: bool = False,
+    force: bool = False,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    repo = Path(repo).expanduser()
+    target = Path(target).expanduser() if target is not None else default_tern_plugins_dir()
+    if check:
+        return {"dry_run": dry_run, **inspect_tern_plugin(repo, target)}
+
+    source = _tern_plugin_source(repo)
+    plugin_id, problems = _tern_plugin_manifest(source)
+    if problems:
+        raise XaError(
+            f"invalid Tern plugin: {'; '.join(problems)}",
+            code="install.tern",
+            detail={"problems": problems},
+        )
+    if target.exists() and not target.is_dir():
+        raise XaError(f"Tern plugins target is not a directory: {target}", code="install.tern")
+    dest = target / plugin_id
+    link = target / f"{plugin_id}.path"
+    existing = [path for path in (dest, link) if path.exists()]
+    if existing and not force:
+        joined = ", ".join(str(path) for path in existing)
+        raise XaError(f"already installed: {joined}; rerun with --force", code="install.tern")
+
+    action = "would-install" if dry_run else "installed"
+    if not dry_run:
+        try:
+            target.mkdir(parents=True, exist_ok=True)
+            for path in existing:
+                _remove(path)
+            shutil.copytree(source, dest)
+        except OSError as exc:
+            raise XaError(f"Tern plugin install failed: {exc}", code="install.tern") from exc
+    return {
+        "ok": True,
+        "dry_run": dry_run,
+        "repo": str(repo),
+        "source": str(source),
+        "target": str(target),
+        "plugin_id": plugin_id,
+        "action": action,
+        "path": str(dest),
+        "installed": [{"name": plugin_id, "path": str(dest), "action": action}],
     }
 
 
