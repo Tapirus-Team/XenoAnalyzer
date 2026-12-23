@@ -699,6 +699,7 @@ class HarnessSession:
         finally:
             if listener in rt.event_listeners:
                 rt.event_listeners.remove(listener)
+            rt.sessions.drop_workspace(ws.root)
         report_record = ws.latest(STAGE_REPORT)
         report_failed = bool(
             report_record is not None

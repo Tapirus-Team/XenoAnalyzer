@@ -73,6 +73,28 @@ def test_deterministic_driver_full_run_and_transcript(tmp_path):
     assert ws.latest(report.STAGE_REPORT)["verification"]["result"] == "pass"
 
 
+def test_harness_session_releases_resident_sessions(tmp_path):
+    runtime = _runtime()
+    ws = Workspace.create(pe_gnu_marker(), tmp_path / "ws")
+
+    class Resident:
+        def __init__(self):
+            self.closed = False
+
+        def close(self):
+            self.closed = True
+
+    resident = Resident()
+    runtime.sessions.acquire(
+        ws, backend="mashbox-decomp", opener=lambda _ws, _backend: (resident, {})
+    )
+    result = HarnessSession(
+        runtime, ScriptedDriver([]), ws=ws, session_id="sess-cleanup"
+    ).run()
+    assert result["ok"] is True
+    assert resident.closed is True
+
+
 def test_scripted_driver_runs_custom_actions(tmp_path):
     runtime = _runtime()
     ws = Workspace.create(pe_gnu_marker(), tmp_path / "ws")

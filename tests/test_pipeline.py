@@ -58,6 +58,22 @@ def test_auto_profile_follows_the_route(tmp_path):
     assert ws.latest("report") is not None
 
 
+def test_pipeline_closes_its_own_runtime(tmp_path, monkeypatch):
+    import xenoanalyzer.pipeline as pipeline_mod
+
+    closed = []
+
+    class RecordingRuntime(pipeline_mod.WorkflowRuntime):
+        def close(self):
+            closed.append(True)
+            super().close()
+
+    monkeypatch.setattr(pipeline_mod, "WorkflowRuntime", RecordingRuntime)
+    result = pipeline.run(pe_gnu_marker(), profile="native", ws_root=tmp_path)
+    assert result["exit_code"] == 0, result
+    assert closed == [True]
+
+
 def test_rerun_keeps_a_verified_dump_active(tmp_path):
     ws = Workspace.create(pe_gnu_marker(), tmp_path)
     dump = ws.root / "active" / "dump.exe"

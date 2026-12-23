@@ -29,6 +29,7 @@ def run(
     registry: Registry | None = None,
     runtime: WorkflowRuntime | None = None,
 ) -> dict:
+    owns_runtime = runtime is None
     if runtime is None:
         settings = None
         if toolchain is not None:
@@ -49,26 +50,30 @@ def run(
             toolchain=toolchain,
             policy=ExecutionPolicy(allow_host_exec=allow_host_exec),
         )
-    profiles = runtime.registry.profile_names()
-    if profile not in profiles:
-        raise XaError(f"unknown profile {profile!r}", code="bad-param")
-    root = runtime.settings.workspace_root_for(sample, ws_root)
-    ws = Workspace.create(sample, root)
-    ws.record_plugins(runtime.registry)
-    driver = DeterministicDriver(
-        profile=profile,
-        baseline=baseline,
-        verify=verify,
-        registry=runtime.registry,
-        skip_capabilities=skip_capabilities,
-    )
-    policy = ExecutionPolicy(
-        allow_host_exec=allow_host_exec,
-        max_steps=runtime.policy.max_steps or MAX_STEPS,
-        workspace_root=runtime.policy.workspace_root,
-    )
-    session = HarnessSession(runtime, driver, ws=ws, policy=policy)
-    return session.run()
+    try:
+        profiles = runtime.registry.profile_names()
+        if profile not in profiles:
+            raise XaError(f"unknown profile {profile!r}", code="bad-param")
+        root = runtime.settings.workspace_root_for(sample, ws_root)
+        ws = Workspace.create(sample, root)
+        ws.record_plugins(runtime.registry)
+        driver = DeterministicDriver(
+            profile=profile,
+            baseline=baseline,
+            verify=verify,
+            registry=runtime.registry,
+            skip_capabilities=skip_capabilities,
+        )
+        policy = ExecutionPolicy(
+            allow_host_exec=allow_host_exec,
+            max_steps=runtime.policy.max_steps or MAX_STEPS,
+            workspace_root=runtime.policy.workspace_root,
+        )
+        session = HarnessSession(runtime, driver, ws=ws, policy=policy)
+        return session.run()
+    finally:
+        if owns_runtime:
+            runtime.close()
 
 
 __all__ = ["MAX_STEPS", "run"]
