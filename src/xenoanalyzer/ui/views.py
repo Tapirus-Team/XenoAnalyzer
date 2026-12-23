@@ -282,7 +282,7 @@ class UiCallbacks:
         if not sample:
             self.state.notice = {
                 "text": "Choose a sample first",
-                "sub": "Type @ in the input to pick a file, or use Advanced.",
+                "sub": "Type @ in the input to pick a file.",
                 "tone": "warning",
             }
             self.changed()
@@ -2497,76 +2497,41 @@ def _build_dock(
 
 def _quick_start(state: UiState, callbacks: UiCallbacks) -> Any:
     sample = str(state.launch_wizard.get("sample") or "").strip()
-    quick_input = ui.input(
-        state.quick_draft,
-        key="quick-input",
-        cursor=state.field_cursor.get("quick"),
-        placeholder="描述分析目标，输入 @ 选择样本文件，Enter 开始…",
-        icon="sparkle",
-        clear=True,
-        on_action={"clear": lambda ev: callbacks.clear_quick()},
-        on_focus=lambda event: callbacks.focus_field("quick", event),
-        on_edit=lambda event: callbacks.edit_field("quick", event),
+    placeholder = (
+        f"样本: {Path(sample).name} · 输入目标，@ 重选"
+        if sample
+        else "描述分析目标，@ 选择样本文件…"
     )
-    controls = ui.row(
-        ui.button(
-            "Start",
-            key="quick-start",
-            variant="primary",
-            icon="play",
-            keys=["enter"],
-            disabled=not sample and not state.quick_draft.strip(),
-            on_click=lambda ev: callbacks.start_quick(),
+    return ui.col(
+        ui.editor(
+            state.quick_draft,
+            key="quick-input",
+            cursor=state.field_cursor.get("quick"),
+            placeholder=placeholder,
+            variant="field",
+            max_lines=6,
+            sendable=True,
+            on_focus=lambda event: callbacks.focus_field("quick", event),
+            on_edit=lambda event: callbacks.edit_field("quick", event),
+            on_send=lambda event: callbacks.start_quick(),
         ),
-        ui.button(
-            "Advanced",
-            key="quick-advanced",
-            variant="quiet",
-            on_click=lambda ev: callbacks.open_wizard(),
+        ui.row(
+            ui.button(
+                Path(sample).name if sample else "选择样本",
+                key="quick-sample",
+                icon="file",
+                size="sm",
+                variant="quiet",
+                keys=["@"],
+                title=sample or "选择样本文件",
+                on_click=lambda ev: callbacks.open_quick_picker(),
+            ),
+            key="quick-composer-tools",
+            justify="start",
+            align="center",
         ),
-        key="quick-actions",
+        key="quick-composer",
         gap="sm",
-        align="center",
-    )
-    children: list[Any] = [ui.row(quick_input, controls, key="quick-row", gap="sm", align="center")]
-    if sample:
-        children.append(
-            ui.row(
-                ui.text([ui.span("sample ", "muted"), ui.span(sample, "path")], key="quick-sample"),
-                ui.button(
-                    "Change",
-                    key="quick-sample-change",
-                    size="sm",
-                    variant="quiet",
-                    on_click=lambda ev: callbacks.open_quick_picker(),
-                ),
-                ui.button(
-                    "",
-                    key="quick-sample-remove",
-                    icon="x",
-                    size="sm",
-                    variant="quiet",
-                    title="Remove sample",
-                    on_click=lambda ev: callbacks.remove_quick_sample(),
-                ),
-                key="quick-sample-row",
-                gap="sm",
-                align="center",
-            )
-        )
-    else:
-        children.append(
-            ui.text(
-                [ui.span("输入 @ 选择样本文件；Advanced 打开完整启动选项。", "muted")],
-                key="quick-hint",
-            )
-        )
-    return ui.card(
-        *children,
-        key="quick-start-card",
-        head="New Analysis",
-        icon="sparkle",
-        meta="Quick start",
     )
 
 

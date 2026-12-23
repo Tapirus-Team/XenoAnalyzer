@@ -571,6 +571,9 @@ class HarnessUiApp:
         if key.ctrl and key.name == "c":
             self._request_quit()
             return
+        if key.ctrl and key.shift and key.name == "n":
+            self._callbacks.open_wizard()
+            return
         if self.state.quick_picker_open:
             if key.name == "escape":
                 self._callbacks.close_quick_picker()
@@ -595,7 +598,10 @@ class HarnessUiApp:
                         self.state.steer_target, self.state.steer_draft
                     )
                 elif field == "quick":
-                    self._callbacks.start_quick()
+                    if key.shift:
+                        self._append_to_focus("\n")
+                    else:
+                        self._callbacks.start_quick()
                 return
             if key.name == "backspace":
                 self._backspace_focus()

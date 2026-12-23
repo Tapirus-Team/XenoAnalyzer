@@ -1376,6 +1376,27 @@ def test_quick_start_at_picker_selects_sample_and_starts(tmp_path):
     entries = quick_picker_entries(str(tmp_path), "")
     assert entries[0]["name"] == "sample.exe"
 
+    idle = View.build(render_view(UiState(), Capabilities(), UiCallbacks(UiState())))
+    idle_keys = {
+        tree.props.get("key")
+        for tree in idle.nodes().values()
+        if tree.props.get("key")
+    }
+    assert "quick-input" in idle_keys
+    assert "quick-sample" in idle_keys
+    assert "quick-start-card" not in idle_keys
+    assert "quick-start" not in idle_keys
+    assert "quick-advanced" not in idle_keys
+    idle_input = next(
+        tree
+        for tree in idle.nodes().values()
+        if tree.props.get("key") == "quick-input"
+    )
+    assert idle_input.kind == "editor"
+    assert idle_input.props.get("maxLines") == 6
+    assert idle_input.props.get("sendable") is True
+    assert "send" in idle_input.handlers
+
     view = render_view(state, Capabilities(), callbacks)
     built = View.build(view)
     by_key = {
@@ -1411,6 +1432,14 @@ def test_quick_start_at_picker_selects_sample_and_starts(tmp_path):
     app._handle_input(Key(name="enter"))
     assert app.state.launch_wizard["sample"] == str(sample.resolve())
     assert app.state.quick_picker_open is False
+
+    app.state.focus_field("quick")
+    app.state.set_field_value("quick", "第一行")
+    app._handle_input(Key(name="enter", shift=True))
+    assert app.state.quick_draft == "第一行\n"
+    app.state.set_field_value("quick", "分析样本")
+    app._handle_input(Key(name="enter"))
+    assert len(captured) == 1
 
 
 def test_launch_wizard_mode_switches_link_defaults():
