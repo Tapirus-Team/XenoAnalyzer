@@ -2502,6 +2502,11 @@ def _quick_start(state: UiState, callbacks: UiCallbacks) -> Any:
         if sample
         else "描述分析目标，@ 选择样本文件…"
     )
+    def set_profile(event: Any) -> None:
+        value = str(getattr(event, "value", "auto") or "auto")
+        state.launch_wizard["profile"] = value
+        callbacks.changed()
+
     return ui.col(
         ui.editor(
             state.quick_draft,
@@ -2516,6 +2521,14 @@ def _quick_start(state: UiState, callbacks: UiCallbacks) -> Any:
             on_send=lambda event: callbacks.start_quick(),
         ),
         ui.row(
+            ui.select(
+                ["auto", "native", "vmp", "themida", "tvm", "apk"],
+                value=str(state.launch_wizard.get("profile") or "auto"),
+                key="quick-profile",
+                variant="quiet",
+                size="sm",
+                on_change=set_profile,
+            ),
             ui.button(
                 Path(sample).name if sample else "选择样本",
                 key="quick-sample",
@@ -2529,6 +2542,7 @@ def _quick_start(state: UiState, callbacks: UiCallbacks) -> Any:
             key="quick-composer-tools",
             justify="start",
             align="center",
+            gap="sm",
         ),
         key="quick-composer",
         gap="sm",

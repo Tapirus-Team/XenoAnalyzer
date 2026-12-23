@@ -1376,7 +1376,8 @@ def test_quick_start_at_picker_selects_sample_and_starts(tmp_path):
     entries = quick_picker_entries(str(tmp_path), "")
     assert entries[0]["name"] == "sample.exe"
 
-    idle = View.build(render_view(UiState(), Capabilities(), UiCallbacks(UiState())))
+    idle_state = UiState()
+    idle = View.build(render_view(idle_state, Capabilities(), UiCallbacks(idle_state)))
     idle_keys = {
         tree.props.get("key")
         for tree in idle.nodes().values()
@@ -1384,6 +1385,7 @@ def test_quick_start_at_picker_selects_sample_and_starts(tmp_path):
     }
     assert "quick-input" in idle_keys
     assert "quick-sample" in idle_keys
+    assert "quick-profile" in idle_keys
     assert "quick-start-card" not in idle_keys
     assert "quick-start" not in idle_keys
     assert "quick-advanced" not in idle_keys
@@ -1396,6 +1398,13 @@ def test_quick_start_at_picker_selects_sample_and_starts(tmp_path):
     assert idle_input.props.get("maxLines") == 6
     assert idle_input.props.get("sendable") is True
     assert "send" in idle_input.handlers
+    idle_profile = next(
+        tree
+        for tree in idle.nodes().values()
+        if tree.props.get("key") == "quick-profile"
+    )
+    idle_profile.handlers["change"](SimpleNamespace(value="vmp"))
+    assert idle_state.launch_wizard["profile"] == "vmp"
 
     view = render_view(state, Capabilities(), callbacks)
     built = View.build(view)
