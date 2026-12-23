@@ -592,8 +592,8 @@ class WorkflowRuntime:
         skill: str | None = None,
         reference: str | None = None,
     ) -> dict:
-        skills_root = self._skills_root()
         skills = self.skill_index()
+        skills_root = self._skills_root()
         selected_skill = self._select_bundled_skill(skills, skill, reference)
         entry_path = skills_root / "xenoanalyzer" / "SKILL.md"
         entry_text = None

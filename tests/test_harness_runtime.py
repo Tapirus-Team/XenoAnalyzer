@@ -192,11 +192,14 @@ def test_bundled_devirt_skills_list_and_selective_load(capsys):
         "code_virtualizer_devirt",
     }
     assert expected <= set(skills)
-    for name in expected - {"xenoanalyzer"}:
+    for name in expected:
         entry = skills[name]
         assert entry["description"]
-        assert entry["references"]
-        assert entry["scripts"]
+        assert "requires" not in entry
+        assert "available" not in entry
+        if name != "xenoanalyzer":
+            assert entry["references"]
+            assert entry["scripts"]
         assert Path(entry["path"]).is_file()
     assert {ref["name"] for ref in skills["vmprotect_devirt"]["references"]} == {
         "architecture",
@@ -243,6 +246,7 @@ def test_bundled_devirt_skills_list_and_selective_load(capsys):
     assert code == 0
     listed = json.loads(capsys.readouterr().out)
     assert expected <= {item["name"] for item in listed["skills"]}
+    assert all("requires" not in item for item in listed["skills"])
     code = main(
         [
             "skill",
@@ -258,6 +262,8 @@ def test_bundled_devirt_skills_list_and_selective_load(capsys):
     assert payload["skill"]["name"] == "themida_devirt"
     assert payload["skill"]["reference"]["name"] == "discovery"
     assert "Themida" in payload["skill"]["content"]
+    assert "capabilities" not in payload
+    assert "available" not in payload["skill"]
 
 
 def test_harness_cli_scripted_round_trip(tmp_path, capsys):

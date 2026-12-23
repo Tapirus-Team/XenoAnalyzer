@@ -93,6 +93,8 @@ def test_catalog_and_workspace_round_trip(tmp_path):
         "themida_devirt",
         "code_virtualizer_devirt",
     } <= {item["name"] for item in catalog["skills"]}
+    assert "capabilities" not in catalog
+    assert all("requires" not in item for item in catalog["skills"])
 
     sample = str(pe_gnu_marker())
     init = _payload(_call("xa_workspace", {"op": "init", "sample": sample, "root": str(tmp_path)}))

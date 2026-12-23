@@ -9,6 +9,8 @@
 
 工具描述负责单阶段怎么调，skill 只负责顺序、判读与交付：`xa-mcp` 的 server instructions 与每个 `xa_*` 工具的 docstring 已给出参数和门禁；`SKILL.md` 只保留入口、`stopped_at` 分支与跨阶段口径，参考手册放进 `references/`，由路由决定加载哪一份。内部 harness 通过 `load_skill` 工具选择调用：不带参数返回 `skills` 列表（名称、描述、references/scripts 元数据）；`skill=<name>` 加载对应 `SKILL.md`，`reference=<name>` 加载该 skill 的单份参考手册。外部 harness 可通过 `xa catalog --json`、`xa skill --list --json` 与 `xa skill --route <route> --json` 动态发现阶段、专项 skill 与手册。
 
+4 个专项 skill 是步骤、方法与验证口径指导，不绑定也不探测 IDA/Triton/Unicorn 等外部工具；harness 按样本、路由、任务目标和 skill description 中的触发词自行选择，实际执行某步骤缺少条件时在分析记录中写 `NOT_RUN`。
+
 ## 结构
 
 ```text

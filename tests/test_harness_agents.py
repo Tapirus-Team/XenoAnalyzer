@@ -1355,6 +1355,12 @@ def test_agent_loads_bundled_devirt_skill_and_reference(
         assert skill_payload["ok"] is True
         assert skill_payload["skill"]["name"] == "vmprotect_devirt"
         assert "VMProtect Devirtualization" in skill_payload["skill"]["content"]
+        assert "capabilities" not in skill_payload
+        assert "available" not in skill_payload["skill"]
+        listed = next(
+            item for item in skill_payload["skills"] if item["name"] == "vmprotect_devirt"
+        )
+        assert "requires" not in listed
         assert {ref["name"] for ref in skill_payload["skill"]["references"]} >= {
             "discovery",
             "architecture",
