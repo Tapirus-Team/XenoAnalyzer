@@ -13,7 +13,7 @@
 
 | 文件 | 谁写 | 用途 |
 |---|---|---|
-| `reports/report.md` | `xa report` | 机器生成的 §0 摘要、§1–§8 阶段结论、§9 E-xxx 证据表、§10 限制、§11 工具流 |
+| `reports/report.md` | `xa report` | 机器生成的 §0 摘要、§1–§8 阶段结论、§9 逆向/安全评估、§10 E-xxx 证据表、§11 限制、§12 工具流 |
 | `reports/analysis.md` | 分析者 | 默认详细报告；按本模板写 |
 | `reports/<topic>.md` | 分析者 | 多个专题（如 `vm-bytecode.md`、`protocol.md`）；report §0 会列出并标注“非 E-xxx 锚定” |
 | `reports/annex-<topic>.md` | 分析者 | 长表、命令日志、反汇编附录；正文只放结论和链接 |
@@ -53,7 +53,7 @@
 | `S-x` | 带外证据（外部反编译器/调试器、手工 dump、外部模拟器、抓包） | `S-3` + 工具/版本 + 命令 + 时间 + 输出路径；注明“非 manifest 锚定” |
 | `F-x` | 报告内的 finding | 只用于组织结论；每个 F 引用 E/S，不单独作为证据 |
 
-`E-xxx` 由 `(stage, path)` 动态排序，编号会随工作区变化。**不要硬编码 E 号**；从 `reports/report.md` §9 取当前编号。
+`E-xxx` 由 `(stage, path)` 动态排序，编号会随工作区变化。**不要硬编码 E 号**；从 `reports/report.md` §10 取当前编号。
 
 ### 3.2 locator 要精确
 
@@ -178,7 +178,7 @@
 
 - `pipeline`：`profile=<...>`，`stopped_at=<...>`，`next=<...>`。
 - 已跑阶段：<stage: gate 表>。
-- 引用的 E-xxx：<只列正文实际引用的；完整表见 `reports/report.md` §9>。
+- 引用的 E-xxx：<只列正文实际引用的；完整表见 `reports/report.md` §10>。
 - 带外证据 S-x：<工具/命令/输出路径>。
 - 手写报告/附件：<`reports/...`>。
 - 未跑/失败：<stage + 原因>。

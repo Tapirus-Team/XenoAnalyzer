@@ -19,6 +19,7 @@ from .state import (
     WorkspaceRow,
     list_sessions,
     load_session_preview,
+    quick_picker_entries,
     read_workspace_preview,
 )
 
@@ -180,12 +181,126 @@ class UiCallbacks:
 
     def open_wizard(self) -> None:
         self.state.launch_wizard_open = True
+        self.state.quick_picker_open = False
         self.state.focus_field("launch-sample")
         self.changed()
 
     def close_wizard(self) -> None:
         self.state.launch_wizard_open = False
         self.state.focused_field = None
+        self.changed()
+
+    def focus_quick_start(self) -> None:
+        if self.state.active:
+            self.state.notice = {
+                "text": "A session is running",
+                "sub": "Stop it before starting a new analysis.",
+                "tone": "warning",
+            }
+            self.changed()
+            return
+        self.state.launch_wizard_open = False
+        self.state.quick_picker_open = False
+        self.state.focus_field("quick")
+        self.changed()
+
+    def open_quick_picker(self, query: str = "") -> None:
+        self.state.open_quick_picker(query)
+        self.changed()
+
+    def close_quick_picker(self) -> None:
+        self.state.quick_picker_open = False
+        self.state.quick_picker_query = ""
+        self.state.quick_picker_selected = 0
+        self.state.focus_field("quick")
+        self.changed()
+
+    def clear_quick_picker(self) -> None:
+        self.state.set_field_value("quick-picker", "", cursor=0)
+        self.changed()
+
+    def move_quick_picker(self, delta: int) -> None:
+        entries = quick_picker_entries(
+            self.state.quick_picker_dir, self.state.quick_picker_query
+        )
+        if not entries:
+            return
+        self.state.quick_picker_selected = (
+            self.state.quick_picker_selected + delta
+        ) % len(entries)
+        self.changed()
+
+    def choose_quick_entry(self, entry: dict[str, Any]) -> None:
+        path = str(entry.get("path") or "")
+        if not path:
+            return
+        if entry.get("is_dir"):
+            self.state.quick_picker_dir = path
+            self.state.quick_picker_query = ""
+            self.state.quick_picker_selected = 0
+            self.state.focus_field("quick-picker")
+            self.changed()
+            return
+        self.state.launch_wizard["sample"] = path
+        self.state.quick_picker_dir = str(Path(path).parent)
+        self.state.quick_picker_open = False
+        self.state.quick_picker_query = ""
+        self.state.quick_picker_selected = 0
+        self.state.focus_field("quick")
+        self.changed()
+
+    def activate_quick_picker(self) -> None:
+        entries = quick_picker_entries(
+            self.state.quick_picker_dir, self.state.quick_picker_query
+        )
+        if not entries:
+            return
+        index = max(0, min(self.state.quick_picker_selected, len(entries) - 1))
+        self.choose_quick_entry(entries[index])
+
+    def remove_quick_sample(self) -> None:
+        self.state.launch_wizard["sample"] = ""
+        self.state.focus_field("quick")
+        self.changed()
+
+    def clear_quick(self) -> None:
+        self.state.set_field_value("quick", "", cursor=0)
+        self.changed()
+
+    def start_quick(self) -> None:
+        if self.state.active:
+            self.focus_quick_start()
+            return
+        goal = self.state.quick_draft.strip()
+        sample = str(self.state.launch_wizard.get("sample") or "").strip()
+        if not sample and goal:
+            first, _, rest = goal.partition(" ")
+            candidate = Path(first).expanduser()
+            if candidate.is_file():
+                sample = str(candidate.resolve())
+                goal = rest.strip()
+        if not sample:
+            self.state.notice = {
+                "text": "Choose a sample first",
+                "sub": "Type @ in the input to pick a file, or use Advanced.",
+                "tone": "warning",
+            }
+            self.changed()
+            return
+        sample_path = Path(sample).expanduser()
+        if not sample_path.is_file():
+            self.state.notice = {
+                "text": "Sample file not found",
+                "sub": sample,
+                "tone": "error",
+            }
+            self.changed()
+            return
+        options = dict(self.state.launch_wizard)
+        options["sample"] = str(sample_path.resolve())
+        options["goal"] = goal or "分析样本的实现机制、安全风险与检测特征"
+        self.start_harness(options)
+        self.state.quick_draft = ""
         self.changed()
 
     def start_harness(self, options: dict[str, Any]) -> None:
@@ -427,7 +542,7 @@ def _build_head(state: UiState, callbacks: UiCallbacks) -> Any:
             key="new",
             icon="plus",
             keys=["n"],
-            on_click=lambda ev: callbacks.open_wizard(),
+            on_click=lambda ev: callbacks.focus_quick_start(),
         ),
         ui.button(
             "Resume" if state.paused else "Pause",
@@ -1111,14 +1226,14 @@ def _build_cockpit(state: UiState, callbacks: UiCallbacks) -> Any:
     else:
         agent_col = ui.empty(
             ui.button(
-                "Start a harness run",
+                "Choose a sample file",
                 key="empty-new",
-                on_click=lambda ev: callbacks.open_wizard(),
+                on_click=lambda ev: callbacks.focus_quick_start(),
             ),
             key="agent-list",
             icon="users",
             title="No agents yet",
-            text="Open the launch wizard or replay a workspace session.",
+            text="Use the quick start input above with @ to choose a sample, or open Advanced.",
         )
     selected = state.agents.get(state.selected_agent) if state.selected_agent else None
     if selected is None and ordered:
@@ -1130,7 +1245,8 @@ def _build_cockpit(state: UiState, callbacks: UiCallbacks) -> Any:
         dir="row",
         sizes=[0.58, 0.42],
     )
-    return ui.col(topology_card, split, key="view-cockpit", gap="md")
+    quick = _quick_start(state, callbacks) if not state.active else None
+    return ui.col(quick, topology_card, split, key="view-cockpit", gap="md")
 
 
 def _author_for_comm(entry: CommEntry) -> str:
@@ -2379,6 +2495,164 @@ def _build_dock(
     return ui.col(*items, key="dock-region", gap="sm")
 
 
+def _quick_start(state: UiState, callbacks: UiCallbacks) -> Any:
+    sample = str(state.launch_wizard.get("sample") or "").strip()
+    quick_input = ui.input(
+        state.quick_draft,
+        key="quick-input",
+        cursor=state.field_cursor.get("quick"),
+        placeholder="描述分析目标，输入 @ 选择样本文件，Enter 开始…",
+        icon="sparkle",
+        clear=True,
+        on_action={"clear": lambda ev: callbacks.clear_quick()},
+        on_focus=lambda event: callbacks.focus_field("quick", event),
+        on_edit=lambda event: callbacks.edit_field("quick", event),
+    )
+    controls = ui.row(
+        ui.button(
+            "Start",
+            key="quick-start",
+            variant="primary",
+            icon="play",
+            keys=["enter"],
+            disabled=not sample and not state.quick_draft.strip(),
+            on_click=lambda ev: callbacks.start_quick(),
+        ),
+        ui.button(
+            "Advanced",
+            key="quick-advanced",
+            variant="quiet",
+            on_click=lambda ev: callbacks.open_wizard(),
+        ),
+        key="quick-actions",
+        gap="sm",
+        align="center",
+    )
+    children: list[Any] = [ui.row(quick_input, controls, key="quick-row", gap="sm", align="center")]
+    if sample:
+        children.append(
+            ui.row(
+                ui.text([ui.span("sample ", "muted"), ui.span(sample, "path")], key="quick-sample"),
+                ui.button(
+                    "Change",
+                    key="quick-sample-change",
+                    size="sm",
+                    variant="quiet",
+                    on_click=lambda ev: callbacks.open_quick_picker(),
+                ),
+                ui.button(
+                    "",
+                    key="quick-sample-remove",
+                    icon="x",
+                    size="sm",
+                    variant="quiet",
+                    title="Remove sample",
+                    on_click=lambda ev: callbacks.remove_quick_sample(),
+                ),
+                key="quick-sample-row",
+                gap="sm",
+                align="center",
+            )
+        )
+    else:
+        children.append(
+            ui.text(
+                [ui.span("输入 @ 选择样本文件；Advanced 打开完整启动选项。", "muted")],
+                key="quick-hint",
+            )
+        )
+    return ui.card(
+        *children,
+        key="quick-start-card",
+        head="New Analysis",
+        icon="sparkle",
+        meta="Quick start",
+    )
+
+
+def _quick_picker(state: UiState, callbacks: UiCallbacks) -> Any:
+    entries = quick_picker_entries(state.quick_picker_dir, state.quick_picker_query)
+    selected = max(0, min(state.quick_picker_selected, max(len(entries) - 1, 0)))
+    rows = []
+    for index, entry in enumerate(entries):
+        name = str(entry.get("name") or "")
+        if entry.get("parent"):
+            name = ".. (parent)"
+        rows.append(
+            ui.item(
+                name,
+                key=f"quick-pick-{index}",
+                detail=str(entry.get("detail") or ""),
+                icon="folder" if entry.get("is_dir") else "file",
+            )
+        )
+
+    def choose(event: Any) -> None:
+        item = getattr(event, "item", None)
+        if not isinstance(item, str) or not item.startswith("quick-pick-"):
+            return
+        try:
+            index = int(item.removeprefix("quick-pick-"))
+        except ValueError:
+            return
+        if 0 <= index < len(entries):
+            callbacks.choose_quick_entry(entries[index])
+
+    query_input = ui.input(
+        state.quick_picker_query,
+        key="quick-picker-input",
+        cursor=state.field_cursor.get("quick-picker"),
+        placeholder="输入文件名筛选，或粘贴/输入目录路径…",
+        mono=True,
+        clear=True,
+        on_action={"clear": lambda ev: callbacks.clear_quick_picker()},
+        on_focus=lambda event: callbacks.focus_field("quick-picker", event),
+        on_edit=lambda event: callbacks.edit_field("quick-picker", event),
+    )
+    list_node = ui.list(
+        *rows,
+        key="quick-picker-list",
+        selected=f"quick-pick-{selected}" if entries else None,
+        empty="没有匹配的文件或目录；输入目录路径或粘贴绝对路径",
+        max={"lines": 10},
+        on_select=choose,
+    )
+    body = ui.col(
+        ui.field(query_input, key="quick-picker-field", label="目录 / 文件", variant="stacked"),
+        ui.scroll(list_node, key="quick-picker-scroll", max={"h": "12lines"}),
+        key="quick-picker-body",
+        gap="sm",
+    )
+    foot = ui.row(
+        ui.text([ui.span("↑↓ 选择 · Enter 打开/选择 · Esc 取消", "muted")], key="quick-picker-hint"),
+        ui.button(
+            "Cancel",
+            key="quick-picker-cancel",
+            variant="quiet",
+            keys=["escape"],
+            on_click=lambda ev: callbacks.close_quick_picker(),
+        ),
+        key="quick-picker-foot",
+        justify="between",
+        align="center",
+        gap="sm",
+    )
+    return ui.overlay(
+        body,
+        key="quick-picker",
+        head="选择样本文件",
+        icon="file",
+        meta=state.quick_picker_dir or str(Path.cwd()),
+        modal=True,
+        size="lg",
+        foot=foot,
+        actions={"outside": "close-quick-picker"},
+        on_action={
+            "close-quick-picker": lambda ev: callbacks.close_quick_picker(),
+        },
+    )
+
+
 def _launch_wizard(state: UiState, callbacks: UiCallbacks) -> Any:
     lw = state.launch_wizard
 
@@ -2738,6 +3012,8 @@ def render_view(
         layer_nodes.append(inspector)
     if state.launch_wizard_open:
         layer_nodes.append(_launch_wizard(state, callbacks))
+    if state.quick_picker_open:
+        layer_nodes.append(_quick_picker(state, callbacks))
     view: dict[str, Any] = {"main": main, "dock": dock}
     if layer_nodes:
         view["layer"] = ui.col(*layer_nodes, key="layer-region", gap="md")

@@ -256,7 +256,7 @@ def render_capabilities(ws, stages: dict[str, dict], registry) -> list[str]:
             failed.append(f"  - next_hint: {data['next_hint']}")
         failed.append("")
         return failed
-    data = report_mod._json_artifact(ws, capa_tool.ARTIFACT_REL) or {}
+    data = report_mod._capa_normalized(ws)
     lines: list[str] = []
     add = lines.append
     add(f"- status: {record['status']} ({report_mod._gate(record)})")

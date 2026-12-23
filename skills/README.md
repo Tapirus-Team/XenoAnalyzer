@@ -77,7 +77,7 @@ uv run xa install skills --force   # 覆盖已存在目录
 
 ## 读报告 §0 的口径
 
-`reports/report.md` §0 有两块能力面：`imports by module`（来自 `artifacts/triage.json` 的 PE 导入表，证明镜像声明依赖哪些 API）和 `string surface`（来自 `artifacts/strings.json`，证据编号见 report §9 的 `E-xxx`，补充协议字段、路径、端点与工具名单）。两块都是静态证据：导入表不证明函数被调用，字符串不证明字面量被使用。`E-xxx` 按 `(stage, path)` 动态排序，引用时写 `report §9 的 E-xxx`，不要硬编码编号。
+`reports/report.md` §0 有两块能力面：`imports by module`（来自 `artifacts/triage.json` 的 PE 导入表，证明镜像声明依赖哪些 API）和 `string surface`（来自 `artifacts/strings.json`，证据编号见 report §10 的 `E-xxx`，补充协议字段、路径、端点与工具名单）。§9 是自动生成的逆向/安全评估（布局、导入风险桶、字符串指标、ATT&CK/MBC/缓解检查、反编译覆盖与模拟/YARA 观察）。两块都是静态证据：导入表不证明函数被调用，字符串不证明字面量被使用。`E-xxx` 按 `(stage, path)` 动态排序，引用时写 `report §10 的 E-xxx`，不要硬编码编号。
 
 权威读法与桶表写在 `skills/xenoanalyzer/references/triage.md` 的「读 §0 的能力面（导入表为主，字符串补充）」；实际输出以 `xa report` 为准。
 

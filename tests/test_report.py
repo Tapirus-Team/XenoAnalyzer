@@ -144,7 +144,7 @@ def test_report_can_be_rerendered(tmp_path):
     assert first["ok"] is True, first["problems"]
     assert second["ok"] is True, second["problems"]
     text = ws.artifact_path(report.REPORT_REL).read_text(encoding="utf-8")
-    assert "reports/report.md" not in text.split("## 9. Evidence")[1]
+    assert "reports/report.md" not in text.split("## 10. Evidence")[1]
 
 
 def test_report_points_at_the_traced_oep(tmp_path):
@@ -180,10 +180,10 @@ def test_report_documents_how_the_pipeline_works(tmp_path):
 
     text = ws.artifact_path(report.REPORT_REL).read_text(encoding="utf-8")
     assert "## 5. Capabilities & security checks" in text
-    assert "## 9. Evidence" in text
-    assert "## 11. How this analysis is produced" in text
-    assert text.index("## 11. How this analysis is produced") > text.index("## 1. Protection diagnosis")
-    section = text.split("## 11. How this analysis is produced")[1]
+    assert "## 10. Evidence" in text
+    assert "## 12. How this analysis is produced" in text
+    assert text.index("## 12. How this analysis is produced") > text.index("## 1. Protection diagnosis")
+    section = text.split("## 12. How this analysis is produced")[1]
     for anchor in ("manifest.json", "verification.result", "GateError", "src/xenoanalyzer/tools/", "verify_evidence", "core 1.0"):
         assert anchor in section
     assert "not a pass" in section
@@ -215,8 +215,8 @@ def test_custom_report_section_renders_in_order(tmp_path):
     assert "- custom probe line" in text
     assert text.index("## 3. Devirtualization (TVM)") < text.index("## 4. Custom probe section")
     assert text.index("## 4. Custom probe section") < text.index("## 5. Native decompilation")
-    assert "## 10. Evidence" in text
-    assert "## 12. How this analysis is produced" in text
+    assert "## 11. Evidence" in text
+    assert "## 13. How this analysis is produced" in text
 
 
 def test_report_opens_with_sample_findings(tmp_path):
@@ -293,3 +293,136 @@ def test_report_opens_with_sample_findings(tmp_path):
     assert "DOS mode" not in notable
     assert "| `0x140001050` | entry | 42 |" in text
     assert "```c" in text and "int entry(void) { return 42; }" in text
+
+
+def test_report_includes_security_assessment(tmp_path):
+    ws = _ws(tmp_path, pe_gnu_marker())
+    triage = {
+        "format": "PE",
+        "arch": "x86-64",
+        "bits": 64,
+        "entry": "0x0000000140001000",
+        "image_base": "0x0000000140000000",
+        "entry_in_exec": True,
+        "is_dll": False,
+        "export_count": 2,
+        "has_tls": True,
+        "tls_callbacks": 1,
+        "has_resources": True,
+        "overlay_size": 128,
+        "imports": {
+            "count": 3,
+            "libraries": [{"name": "WINHTTP.dll", "count": 1}, {"name": "KERNEL32.dll", "count": 2}],
+            "entries": [
+                {"module": "WINHTTP.dll", "name": "WinHttpOpen"},
+                {"module": "KERNEL32.dll", "name": "VirtualProtectEx"},
+                {"module": "KERNEL32.dll", "name": "CreateFileW"},
+            ],
+        },
+        "sections": [
+            {
+                "name": ".text",
+                "va": "0x1000",
+                "vsize": 512,
+                "raw_size": 512,
+                "entropy": 1.2,
+                "exec": True,
+                "rwx": False,
+            },
+            {
+                "name": ".vmp0",
+                "va": "0x2000",
+                "vsize": 512,
+                "raw_size": 512,
+                "entropy": 7.8,
+                "exec": True,
+                "rwx": True,
+            },
+        ],
+        "recommended_route": "native-x64",
+        "candidates": [{"name": "unknown-packer", "confidence": "medium", "evidence": ["high entropy"]}],
+    }
+    strings = {
+        "total": 4,
+        "ascii": 3,
+        "utf16": 1,
+        "truncated": False,
+        "dropped": 0,
+        "entries": [
+            {"offset": 10, "text": "https://example.test/api", "encoding": "ascii", "occurrences": 1},
+            {"offset": 20, "text": "HKEY_CURRENT_USER\\Software\\Run", "encoding": "utf16", "occurrences": 1},
+            {"offset": 30, "text": "VirtualProtectEx", "encoding": "ascii", "occurrences": 1},
+            {"offset": 40, "text": ".text", "encoding": "ascii", "occurrences": 1},
+        ],
+    }
+    capa = {
+        "features_count": 7,
+        "attacks": [{"technique": "T1055", "tactic": "Defense Evasion"}],
+        "mbc": [{"objective": "Process Injection"}],
+        "capability_namespaces": {"memory": 2, "file": 1},
+        "security_checks": [
+            {"name": "ASLR", "status": "Fail"},
+            {"name": "DEP", "status": "Pass"},
+        ],
+        "properties": {},
+    }
+    inventory = {
+        "entry": "0x0000000140001000",
+        "oep": None,
+        "priorities": ["0x0000000140001000"],
+        "total": 1,
+        "functions": [{"address": "0x140001000", "name": "entry", "size": 32}],
+        "decompiled": [
+            {
+                "address": "0x140001000",
+                "name": "entry",
+                "size": 32,
+                "state": "ok",
+                "truncated": False,
+                "text": "void entry(void) { VirtualProtectEx(0, 0, 0, 0, 0); }",
+            }
+        ],
+        "unresolved": [],
+        "thunks": [],
+    }
+    emu = {
+        "run_id": "run-test",
+        "stop_reason": "exit",
+        "steps": 3,
+        "return_value": "0x0",
+        "engine": "xa-emu",
+        "non_deterministic": False,
+        "inferred_imports": [],
+    }
+    _record(ws, "triage", "artifacts/triage.json", "pass", payload=json.dumps(triage))
+    _record(ws, "strings", "artifacts/strings.json", "pass", payload=json.dumps(strings))
+    _record(ws, "capabilities", "artifacts/capabilities/capa.json", "pass", payload=json.dumps(capa))
+    _record(ws, "decompile:open", "artifacts/decompile/inventory.json", "pass", payload=json.dumps(inventory))
+    _record(
+        ws,
+        "emu:run",
+        "artifacts/emu/run-test/result.json",
+        "pass",
+        payload=json.dumps({"result": {"engine": "xa-emu", "stop_reason": "exit", "steps": 3}}),
+    )
+    ws.manifest["stages"][-1]["data"] = emu
+    from xenoanalyzer.util import write_json_atomic
+
+    write_json_atomic(ws.root / "manifest.json", ws.manifest)
+    built = report.build(ws)
+    assert built["ok"] is True, built["problems"]
+    text = ws.artifact_path(report.REPORT_REL).read_text(encoding="utf-8")
+    assert "## 9. Reverse engineering & security assessment" in text
+    section = text.split("## 9. Reverse engineering & security assessment")[1].split("## 10. Evidence")[0]
+    assert "### Assessment summary" in section
+    assert "network and HTTP" in section
+    assert "process and memory manipulation" in section
+    assert "high-entropy" in section and "RWX" in section
+    assert "URLs" in section and "https://example.test/api" in section
+    assert "registry paths" in section and "HKEY_CURRENT_USER" in section
+    assert "T1055" in section and "Process Injection" in section
+    assert "mitigation checks: 2 reported (1 pass, 1 fail)" in section
+    assert "Functions with matched security-relevant APIs" in section
+    assert "VirtualProtectEx" in section
+    assert "run-test" in section and "stop_reason=exit" in section
+    assert "### Recommended next steps" in section

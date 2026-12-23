@@ -424,12 +424,24 @@ def plugin() -> ToolflowPlugin:
             plan=_native_plan("unknown", native=False),
         ),
     )
+
+    def render_security(ws, stages: dict[str, dict], registry) -> list[str]:
+        from .. import report as report_mod
+
+        return report_mod.render_security_assessment(ws, stages, registry)
+
     sections = (
         ReportSectionSpec(
             id="protection",
             order=10,
             title="Protection diagnosis",
             render=render_protection,
+        ),
+        ReportSectionSpec(
+            id="security-assessment",
+            order=80,
+            title="Reverse engineering & security assessment",
+            render=render_security,
         ),
     )
     actions = (

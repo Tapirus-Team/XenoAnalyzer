@@ -41,7 +41,7 @@ MCP 等价：`xa_workspace(op="init")` → `xa_stage(ws_path, "triage")` → `xa
 - 这里出现的名字代表**镜像声明依赖**该函数（导入表条目 + loader 解析），但代码是否真的调用它仍需反编译或运行证据；没有这类证据时按 `likely` 写，不要写成“已调用”。
 - 回答“能不能读写别的进程 / 有没有网络 / 会不会写注册表”时，先看对应模块与函数：`KERNEL32.dll` 的 `OpenProcess`/`ReadProcessMemory`、`WINHTTP.dll`、`ADVAPI32.dll` 的 `Reg*Value*`。
 
-**2. `string surface`（补充）**：来自 `artifacts/strings.json`（证据编号见 `report` §9 的 `E-xxx`，按 stage/path 动态生成）的字符串分桶，每桶最多 4 条。
+**2. `string surface`（补充）**：来自 `artifacts/strings.json`（证据编号见 `report` §10 的 `E-xxx`，按 stage/path 动态生成）的字符串分桶，每桶最多 4 条。
 
 | 桶 | 命中形态 | 说明 |
 |---|---|---|

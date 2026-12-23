@@ -61,7 +61,7 @@ profile 与路由：`native` 覆盖 `native-x64`/`native-x86`/`native-arm64`/`na
 ## 报告怎么读
 
 1. §0 摘要：样本哈希、格式、保护候选、反编译顺序（OEP 优先）、`imports by module`（声明依赖）、`string surface`（补充）、capa 计数、APK 审计计数、YARA 计数。口径见 `references/triage.md`。
-2. §1–§8 各阶段结论（`capabilities` 在 §5、`emulation` 在 §6、`APK` 在 §7、`YARA` 在 §8）；§9 `E-xxx` 证据表（stage、artifact 路径、sha256、门禁结果）；§10 限制；§11 工具流原理（含已加载插件与注册工具）。
+2. §1–§8 各阶段结论（`capabilities` 在 §5、`emulation` 在 §6、`APK` 在 §7、`YARA` 在 §8）；§9 逆向工程与安全评估（布局/熵/RWX、导入风险桶、字符串指标、ATT&CK/MBC/缓解检查、反编译覆盖与敏感 API 函数、模拟与 YARA 检测内容）；§10 `E-xxx` 证据表（stage、artifact 路径、sha256、门禁结果）；§11 限制；§12 工具流原理（含已加载插件与注册工具）。
 3. 回答顺序固定：**机制 → 证据 → 限制**。机制要落到具体函数、调用链或伪代码行；只引用 imports/strings 时只能写“声明依赖/字面量存在”。说“已验证”时必须有 `verification.result=pass`；没有运行证据的行为写 `likely` 或 NOT_RUN。
 4. `reports/report.md` 是机器生成物，每次 `xa report --ws <ws>` 重写；不要手改。详细分析写 `reports/analysis.md`（或 `reports/<name>.md`），按 `references/report.md` 模板；report §0 会把它标为“not a stage artifact and not an E-xxx anchor”。
 5. 需要进入 manifest 证据的结论用 `xa query decompile annotate --ws <ws> --records notes.jsonl --json` 写入 `artifacts/decompile/annotations.jsonl`（stage `decompile:annotate`），报告引用对应 E-xxx；手动 `xa query decompile ...` 输出不入 manifest。手写报告与带外证据不要自编 E-xxx，用文件路径/工具输出另列（如 `S-x`）并注明非锚定。
@@ -88,7 +88,7 @@ profile 与路由：`native` 覆盖 `native-x64`/`native-x86`/`native-arm64`/`na
 
 ## 交付物
 
-- `reports/report.md`（机器生成，§0 摘要 + §9 证据表；可重复 `xa report`，但会被重写）
+- `reports/report.md`（机器生成，§0 摘要 + §9 逆向/安全评估 + §10 证据表；可重复 `xa report`，但会被重写）
 - `manifest.json`（schema 2：stage、argv、artifact hash、`plugins[]`、`harness{}`、next）
 - `artifacts/`（triage/strings/unpack/devirt/decompile/emu/apk/yara/capabilities 的原始产物）
 - `artifacts/harness/<session>/{transcript.jsonl,summary.json}`（内部 harness 运行记录）

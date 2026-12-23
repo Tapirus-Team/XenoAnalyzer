@@ -1350,6 +1350,69 @@ def test_freehand_ui_budget_events_topology_and_workflow():
     assert step_item["tone"] == "warning"
 
 
+def test_quick_start_at_picker_selects_sample_and_starts(tmp_path):
+    from types import SimpleNamespace
+
+    from tern_sdk import Key
+
+    from xenoanalyzer.ui.app import HarnessUiApp, UiLaunchOptions
+    from xenoanalyzer.ui.state import quick_picker_entries
+
+    sample = tmp_path / "sample.exe"
+    sample.write_bytes(b"MZ")
+    (tmp_path / "notes.txt").write_text("notes", encoding="utf-8")
+    (tmp_path / "folder").mkdir()
+
+    state = UiState()
+    state.quick_picker_dir = str(tmp_path)
+    captured: list[dict] = []
+    callbacks = UiCallbacks(state, on_start=lambda options: captured.append(dict(options)))
+    state.focus_field("quick")
+    state.insert_field_text("quick", "分析 ")
+    state.insert_field_text("quick", "@")
+    assert state.quick_picker_open is True
+    assert state.focused_field == "quick-picker"
+    assert state.quick_draft == "分析 "
+    entries = quick_picker_entries(str(tmp_path), "")
+    assert entries[0]["name"] == "sample.exe"
+
+    view = render_view(state, Capabilities(), callbacks)
+    built = View.build(view)
+    by_key = {
+        tree.props.get("key"): tree
+        for tree in built.nodes().values()
+        if tree.props.get("key")
+    }
+    assert by_key["quick-picker"].kind == "overlay"
+    assert by_key["quick-picker-list"].kind == "list"
+    by_key["quick-picker-list"].handlers["select"](
+        SimpleNamespace(item="quick-pick-0")
+    )
+    assert state.launch_wizard["sample"] == str(sample.resolve())
+    assert state.quick_picker_open is False
+    assert state.focused_field == "quick"
+
+    state.quick_draft = "分析样本机制"
+    callbacks.start_quick()
+    assert captured and captured[-1]["sample"] == str(sample.resolve())
+    assert captured[-1]["goal"] == "分析样本机制"
+
+    app = HarnessUiApp(UiLaunchOptions(workspaces_root=str(tmp_path)))
+    app.state.focus_field("quick")
+    app._handle_input(Key(name="@", text="@"))
+    assert app.state.quick_picker_open is True
+    app._handle_input(Key(name="escape"))
+    assert app.state.quick_picker_open is False
+    assert app.state.focused_field == "quick"
+
+    typed = quick_picker_entries(str(tmp_path), str(sample))
+    assert [entry["path"] for entry in typed] == [str(sample.resolve())]
+    app.state.open_quick_picker(str(sample))
+    app._handle_input(Key(name="enter"))
+    assert app.state.launch_wizard["sample"] == str(sample.resolve())
+    assert app.state.quick_picker_open is False
+
+
 def test_launch_wizard_mode_switches_link_defaults():
     from types import SimpleNamespace
 

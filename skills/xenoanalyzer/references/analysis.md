@@ -59,7 +59,7 @@ Q1: <一句话问题>
 
 | 编号 | 来源 | 规则 |
 |---|---|---|
-| `E-xxx` | `reports/report.md` §9 的 manifest artifact | 引用时带 artifact 路径、sha256 前缀和精确 locator；编号按 `(stage, path)` 动态生成，不要硬编码 |
+| `E-xxx` | `reports/report.md` §10 的 manifest artifact | 引用时带 artifact 路径、sha256 前缀和精确 locator；编号按 `(stage, path)` 动态生成，不要硬编码 |
 | `S-x` | 带外证据：外部反编译器/调试器、手工 dump、外部模拟器、运行时抓包 | 标注工具/版本/命令/时间；明确“非 manifest 锚定” |
 | `F-x` | 报告内的 finding 标签 | 只用于组织结论，不是证据；一个 F 可以引用多个 E/S |
 

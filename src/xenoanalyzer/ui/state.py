@@ -25,12 +25,107 @@ WIZARD_FIELD_KEYS = {
 INPUT_FIELD_NODE_KEYS = {
     "steer": "steer-input",
     "workspace-search": "workspace-search",
+    "quick": "quick-input",
+    "quick-picker": "quick-picker-input",
     "launch-sample": "launch-sample-input",
     "launch-goal": "launch-goal-input",
     "launch-model": "launch-model-input",
     "launch-base-url": "launch-base-url-input",
     "launch-messages": "launch-messages-input",
 }
+QUICK_SAMPLE_SUFFIXES = (
+    ".exe",
+    ".dll",
+    ".sys",
+    ".elf",
+    ".so",
+    ".apk",
+    ".dex",
+    ".bin",
+    ".tvm0",
+    ".zip",
+)
+
+
+def quick_picker_entries(
+    directory: str | Path, query: str = "", *, limit: int = 200
+) -> list[dict[str, Any]]:
+    """Filesystem entries for the @ sample picker, resolving path-like queries."""
+    base = Path(directory or Path.cwd()).expanduser()
+    text = str(query or "").strip()
+    if text:
+        candidate = Path(text).expanduser()
+        path_like = (
+            candidate.is_absolute()
+            or text.startswith(("~", ".", "/", "\\"))
+            or "/" in text
+            or "\\" in text
+        )
+        if path_like:
+            if candidate.is_file():
+                resolved = candidate.resolve()
+                return [
+                    {
+                        "name": resolved.name,
+                        "path": str(resolved),
+                        "detail": str(resolved),
+                        "is_dir": False,
+                        "parent": False,
+                    }
+                ]
+            if candidate.is_dir():
+                base = candidate
+                text = ""
+            elif candidate.parent.is_dir():
+                base = candidate.parent
+                text = candidate.name
+    entries: list[dict[str, Any]] = []
+    try:
+        children = list(base.iterdir())
+    except OSError:
+        children = []
+    needle = text.lower()
+    for child in children:
+        if child.name.startswith("."):
+            continue
+        if needle and needle not in child.name.lower():
+            continue
+        try:
+            is_dir = child.is_dir()
+            resolved = str(child.resolve())
+        except OSError:
+            continue
+        entries.append(
+            {
+                "name": child.name,
+                "path": resolved,
+                "detail": resolved,
+                "is_dir": is_dir,
+                "parent": False,
+            }
+        )
+    def _rank(item: dict[str, Any]) -> tuple[int, str]:
+        if item["is_dir"]:
+            return (1, item["name"].lower())
+        if Path(item["name"]).suffix.lower() in QUICK_SAMPLE_SUFFIXES:
+            return (0, item["name"].lower())
+        return (2, item["name"].lower())
+
+    entries.sort(key=_rank)
+    if base.parent != base:
+        try:
+            entries.append(
+                {
+                    "name": "..",
+                    "path": str(base.parent.resolve()),
+                    "detail": "parent directory",
+                    "is_dir": True,
+                    "parent": True,
+                }
+            )
+        except OSError:
+            pass
+    return entries[:limit]
 
 
 def _utf16_len(text: str) -> int:
@@ -506,6 +601,11 @@ class UiState:
     selected_session: str | None = None
     launch_wizard_open: bool = False
     launch_wizard: dict[str, Any] = field(default_factory=_launch_defaults)
+    quick_draft: str = ""
+    quick_picker_open: bool = False
+    quick_picker_dir: str = ""
+    quick_picker_query: str = ""
+    quick_picker_selected: int = 0
     inspector: dict[str, Any] | None = None
     steer_draft: str = ""
     steer_target: str | None = None
@@ -548,6 +648,10 @@ class UiState:
         self.selected_agent = None
         self.selected_note_id = None
         self.selected_artifact = None
+        self.quick_draft = ""
+        self.quick_picker_open = False
+        self.quick_picker_query = ""
+        self.quick_picker_selected = 0
         self.steer_draft = ""
         self.steer_target = None
         self.focused_field = None
@@ -561,20 +665,51 @@ class UiState:
             return self.steer_draft
         if field == "workspace-search":
             return self.workspace_query
+        if field == "quick":
+            return self.quick_draft
+        if field == "quick-picker":
+            return self.quick_picker_query
         key = WIZARD_FIELD_KEYS.get(field)
         if key:
             return str(self.launch_wizard.get(key) or "")
         return ""
 
+    def open_quick_picker(self, query: str = "") -> None:
+        if not self.quick_picker_dir:
+            self.quick_picker_dir = str(Path.cwd())
+        self.quick_picker_open = True
+        self.quick_picker_query = query
+        self.quick_picker_selected = 0
+        self.focused_field = "quick-picker"
+        self.field_cursor["quick-picker"] = _utf16_len(query)
+
     def set_field_value(self, field: str, value: str, cursor: int | None = None) -> None:
+        previous = self.quick_draft if field == "quick" else ""
         if field == "steer":
             self.steer_draft = value
         elif field == "workspace-search":
             self.workspace_query = value
+        elif field == "quick":
+            self.quick_draft = value
+        elif field == "quick-picker":
+            self.quick_picker_query = value
+            self.quick_picker_selected = 0
         elif field in WIZARD_FIELD_KEYS:
             self.launch_wizard[WIZARD_FIELD_KEYS[field]] = value
         units = _utf16_len(value) if cursor is None else max(0, min(int(cursor), _utf16_len(value)))
         self.field_cursor[field] = units
+        if (
+            field == "quick"
+            and not self.quick_picker_open
+            and value.count("@") > previous.count("@")
+        ):
+            index = value.rfind("@")
+            tail = value[index + 1 :]
+            self.quick_draft = value[:index] + value[index + 1 :]
+            self.field_cursor[field] = max(
+                0, min(units - 1, _utf16_len(self.quick_draft))
+            )
+            self.open_quick_picker(tail)
 
     def focus_field(self, field: str, cursor: int | None = None) -> None:
         self.focused_field = field

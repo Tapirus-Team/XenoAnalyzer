@@ -571,6 +571,19 @@ class HarnessUiApp:
         if key.ctrl and key.name == "c":
             self._request_quit()
             return
+        if self.state.quick_picker_open:
+            if key.name == "escape":
+                self._callbacks.close_quick_picker()
+                return
+            if key.name in ("up", "k"):
+                self._callbacks.move_quick_picker(-1)
+                return
+            if key.name in ("down", "j"):
+                self._callbacks.move_quick_picker(1)
+                return
+            if key.name in ("enter", "tab"):
+                self._callbacks.activate_quick_picker()
+                return
         field = self.state.focused_field
         if field:
             if key.name == "escape":
@@ -581,6 +594,8 @@ class HarnessUiApp:
                     self._callbacks.send_steer(
                         self.state.steer_target, self.state.steer_draft
                     )
+                elif field == "quick":
+                    self._callbacks.start_quick()
                 return
             if key.name == "backspace":
                 self._backspace_focus()
@@ -601,6 +616,10 @@ class HarnessUiApp:
                 return
             self.state.focused_field = None
         if key.ctrl and key.name == "enter":
+            return
+        if (key.name == "@" or key.text == "@") and not self.state.active:
+            self._callbacks.focus_quick_start()
+            self.state.insert_field_text("quick", "@")
             return
         if key.name == "q":
             self._request_quit()
@@ -628,7 +647,7 @@ class HarnessUiApp:
             self.state.active_tab = _TAB_IDS[int(key.name) - 1]
             return
         if key.name == "n":
-            self._callbacks.open_wizard()
+            self._callbacks.focus_quick_start()
             return
         if key.name == "p":
             self._callbacks.toggle_pause()
@@ -706,6 +725,8 @@ class HarnessUiApp:
                 self._callbacks.open_wizard()
             elif act == "close-wizard":
                 self._callbacks.close_wizard()
+            elif act == "close-quick-picker":
+                self._callbacks.close_quick_picker()
             elif act == "refresh":
                 self._callbacks.refresh()
             elif act == "pause":
@@ -770,6 +791,8 @@ class HarnessUiApp:
                     self._focused_node_id = None
                     if self._is_live_mode() and not self._thread_alive():
                         self._start_live_session()
+                    elif not self.state.focused_field:
+                        self.state.focus_field("quick")
                     self._render(surface, force=True)
                     self._loop(session, surface)
                     self._cleanup_thread(surface)
